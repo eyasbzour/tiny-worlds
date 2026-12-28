@@ -23,9 +23,14 @@ export type Scene = {
   /** Shown beside the picture during the `/world demo` tour, and which tour that is. */
   label?: string
   trip?: number
-  /** In the tour, something that otherwise only comes now and then: how he turns up, what he does when he thinks for long, who comes by, or one of the things he does when he is bored. */
-  show?: 'arrives' | 'broods' | 'surprise' | number
+  /** Goes up whenever `/world` asks for him, which brings him back if he was yanked out. */
+  calls?: number
+  /** In the tour, something that otherwise only comes now and then: how he turns up, what he does when he thinks for long, who comes by, how he is yanked out, or one of the things he does when he is bored. */
+  show?: 'arrives' | 'broods' | 'surprise' | 'yank' | number
 }
+
+/** What a phone shows, if he is there: the scene, whether he is just being shoved in or yanked out, and whether he stands on a question, which has a picture of its own. */
+export type Phone = { scene: Scene; way?: 'in' | 'out'; isOnQuestion?: boolean }
 
 // ---- What busy-clawd's own Clawd is told, who works at the desk ----
 
@@ -69,6 +74,6 @@ export type Everyone = { him: Look; minis: readonly [Look, Look, Look, Look, Loo
 
 declare module 'claude-code' {
   interface PluginState {
-    'tiny-worlds': { scene: Scene; tour: Scene | null; isHidden: boolean; mine: Choice | null }
+    'tiny-worlds': { scene: Scene; tour: Scene | null; isHidden: boolean; mine: Choice | null; phone: Phone | null }
   }
 }

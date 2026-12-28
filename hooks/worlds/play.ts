@@ -226,7 +226,7 @@ const turn = (t: number, [first, every]: readonly [number, number]): readonly [n
 /** Something that only comes now and then, if it is time for that, and for how many seconds he has been at it. */
 const bitOf = ({ arrives, broods, bored }: Acted, { act, isTired, seed, show, since, age }: Moment): { bit: Bit; t: number } | undefined => {
   const at = (bit: Bit | undefined, t: number): { bit: Bit; t: number } | undefined => (bit !== undefined && t >= 0 && t < bit.lasts ? { bit, t } : undefined)
-  if (show === 'surprise') return undefined
+  if (show === 'surprise' || show === 'yank') return undefined
   if (show !== undefined) return at(show === 'arrives' ? arrives : show === 'broods' ? broods : bored[show], age)
   if (act !== 'idle' && act !== 'think') return undefined
   if (since < arrives.lasts) return at(arrives, since)
@@ -244,7 +244,7 @@ const playOf = ({ plays }: Acted, act: Act, { isTired, seed }: Scene): Play => (
 export const isBare = ({ bare }: World, act: Act): boolean => act === 'ask' || bare.includes(act)
 
 /** The top left dot of the one at the desk, wherever he is just now. The first row that is wide enough is his head, as nothing else there has his color. */
-const headOf = (c: Canvas): Spot => {
+export const headOf = (c: Canvas): Spot => {
   for (let y = 0; y < HEIGHT; y++) {
     const row = c.dots.slice(y * WIDTH + LEFT, (y + 1) * WIDTH)
     if (row.filter(dot => dot === CLAY).length >= 8) return [LEFT + row.indexOf(CLAY), y]

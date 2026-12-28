@@ -263,6 +263,43 @@ test('draws the same in the desktop app, with boxes, and answers there without a
   expect(await $.command.run({ command: 'world', args: 'list', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })).toMatchObject({ text: `${NAMES.join(', ')} (now).\nMixed at random, one per message.` })
 })
 
+test('mostly sleeps on, is rarely yanked out, and shoved back in when he is wanted', { timeoutMs: 40_000 }, async ($, on) => {
+  mock.clock(on, { now: 1 })
+  mock.env(on, {})
+  mock.store(on)
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100, percent: 40 }, rateLimits: [] } }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  const stage = await $.ui.mount(BESIDE)
+  await stage.resize({ columns: COLUMNS, rows: ROWS, in: 'stage' })
+  const drawn = async (): Promise<number> => (await stage.findAll({ type: 'Text', in: 'stage' })).filter(({ props }) => props.color !== undefined).length
+  const rest = async (seconds: number): Promise<void> => {
+    for (let k = 0; k < seconds / 5; k++) await stage.advance(5000)
+  }
+  const works = async (turnId: string): Promise<void> => {
+    await $.turn.start({ text: 'hi', turnId })
+    await $.turn.complete({ turnId, answer: '', reason: 'answer' } as never)
+  }
+  // After most messages he sleeps on
+  await rest(175)
+  expect((await drawn()) > 5).toBe(true)
+  for (const turnId of ['a', 'b', 'c', 'd']) await works(turnId)
+  await rest(180)
+  expect(await drawn()).toBe(0)
+  // Work brings him back, and so does asking for him
+  await $.turn.start({ text: 'hi', turnId: 't' })
+  await stage.advance(2000)
+  expect((await drawn()) > 5).toBe(true)
+  await $.turn.complete({ turnId: 't', answer: '', reason: 'answer' } as never)
+  for (const turnId of ['e', 'f', 'g', 'h']) await works(turnId)
+  await rest(180)
+  expect(await drawn()).toBe(0)
+  await $.command.run({ command: 'world', args: 'on', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })
+  await stage.advance(2000)
+  expect((await drawn()) > 5).toBe(true)
+  await stage.unmount()
+})
+
 test('stands on a question with one of his own, in few enough rows, and only where there is room', async ($, on) => {
   mock.clock(on, { now: 1 })
   mock.env(on, {})
