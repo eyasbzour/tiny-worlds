@@ -14,7 +14,7 @@ export const INK = '#1f1e1d'
 export const PAPER = '#f4f1ea', PALE = '#c9d6ce', LINE = '#9aa8a0', GRAY = '#7f958a'
 export const GOLD = '#f2bd4b', RED = '#c8323c', GREEN = '#2f8560', BLUE = '#6aabf1'
 export const WOOD = '#a8713f', DARK = '#6b4530', RIM = '#d8a868', STONE = '#7d766f'
-export const PURPLE = '#9a7bd6', NAVY = '#4f7cc4', MINT = '#8fd0b1', BROWN = '#8a5a36', SAND = '#e3cf9a'
+export const PURPLE = '#9a7bd6', NAVY = '#4f7cc4', MINT = '#8fd0b1', BROWN = '#8a5a36', SAND = '#e3cf9a', SOOT = '#4a4542'
 
 export type Dot = string | undefined
 export type Run = { text: string; color?: string; backgroundColor?: string }

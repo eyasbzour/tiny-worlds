@@ -1,4 +1,4 @@
-import { BROWN, CLAY, DARK, GOLD, GRAY, GREEN, INK, LINE, MINT, NAVY, PAPER, PURPLE, RED, SAND, STONE } from './draw'
+import { BROWN, CLAY, DARK, GOLD, GRAY, GREEN, INK, LINE, MINT, NAVY, PAPER, PURPLE, RED, SAND, SOOT, STONE } from './draw'
 import type { Canvas } from './draw'
 
 // Clawd as busy-clawd draws him (samyin999, MIT license, see LICENSE-busy-clawd.txt), as large as there: the same body,
@@ -40,15 +40,19 @@ export const blend = (from: Pose, to: Pose, p: number): Pose =>
   Object.fromEntries(Object.entries(to).map(([key, value]) => [key, from[key as keyof Pose] + (value - from[key as keyof Pose]) * p])) as Pose
 
 export type Eyes = 'open' | 'shut' | 'happy' | 'wink'
-type Spot = readonly [x: number, y: number]
+export type Spot = readonly [x: number, y: number]
 /** Where his right hand is, and his right eye: the top left dot of each. `top` is that of his hat. */
 export type Him = { hand: Spot; eye: Spot; top: number }
 
 /** How wide and high he is, and how far down his arms are. */
 const WIDE = 12, HIGH = 10, ARMS = 5
 
-/** `x` is his left side and `y` the floor his feet are on. */
-export const clawd = (c: Canvas, x: number, y: number, hat: Hat, pose: Pose, eyes: Eyes): Him => {
+/** Puts a hat on a head, or where one would be, whose left side is at `x` and whose top is at `y`. */
+export const putHat = (c: Canvas, hat: Hat, x: number, y: number): void => c.sprite(x + (WIDE - (hat[0]?.length ?? 0)) / 2, y - hat.length, hat, INKS)
+
+/** `x` is his left side and `y` the floor his feet are on. If he `isBurnt`, he is black, and one sees the whites of his eyes. */
+export const clawd = (c: Canvas, x: number, y: number, hat: Hat, pose: Pose, eyes: Eyes, isBurnt = false): Him => {
+  const [skin, ink] = isBurnt ? [SOOT, PAPER] : [CLAY, INK]
   const squash = Math.round(pose.squash)
   // Sideways he only moves by whole characters, or his outline would smear
   const [left, feet] = [x + 2 * Math.round(pose.lean / 2), Math.round(y - pose.up)]
@@ -57,19 +61,19 @@ export const clawd = (c: Canvas, x: number, y: number, hat: Hat, pose: Pose, eye
 
   // Pressed down he sinks onto his legs, until he sits
   const legs = Math.max(0, Math.min(2, 2 - squash))
-  for (const leg of [1, 3, 8, 10]) c.rect(left + leg, feet - legs, 1, legs, CLAY)
-  c.rect(left, top, WIDE, feet - legs - top, CLAY)
-  c.rect(left - 2, low, 2, 2, CLAY)
-  c.rect(left + WIDE, high, 2, 2, CLAY)
+  for (const leg of [1, 3, 8, 10]) c.rect(left + leg, feet - legs, 1, legs, skin)
+  c.rect(left, top, WIDE, feet - legs - top, skin)
+  c.rect(left - 2, low, 2, 2, skin)
+  c.rect(left + WIDE, high, 2, 2, skin)
 
   const [ex, ey] = [Math.round(pose.x), top + 2]
   const at = [left + 2 + ex, left + 9 + ex] as const
   at.forEach((eye, i) => {
-    if (eyes === 'happy') c.rect(eye - i, ey, 2, 1, INK)
-    else if (eyes === 'shut' || (eyes === 'wink' && i === 0)) c.rect(eye - 1 + i, ey + 1, 2, 1, INK)
-    else c.rect(eye, ey, 1, 2, INK)
+    if (eyes === 'happy') c.rect(eye - i, ey, 2, 1, ink)
+    else if (eyes === 'shut' || (eyes === 'wink' && i === 0)) c.rect(eye - 1 + i, ey + 1, 2, 1, ink)
+    else c.rect(eye, ey, 1, 2, ink)
   })
-  c.sprite(left + (WIDE - (hat[0]?.length ?? 0)) / 2, top - hat.length, hat, INKS)
+  putHat(c, hat, left, top)
 
   return { hand: [left + WIDE, high], eye: [at[1], ey], top: top - hat.length }
 }

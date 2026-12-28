@@ -1,7 +1,7 @@
 import type { Act, Scene } from '../../types'
 import { blend, clawd, hatFor, hopOf, PARTY, REST, RING } from '../clawd'
-import type { Eyes, Hat, Him, Little, Mood, Pose } from '../clawd'
-import { BLUE, BROWN, DARK, GOLD, GRAY, GREEN, HEIGHT, INK, LEFT, LINE, MINT, NAVY, PALE, PAPER, PURPLE, RED, SAND, STONE, WOOD } from '../draw'
+import type { Eyes, Hat, Him, Little, Mood, Pose, Spot } from '../clawd'
+import { BLUE, BROWN, CLAY, DARK, GOLD, GRAY, GREEN, HEIGHT, INK, LEFT, LINE, MINT, NAVY, PALE, PAPER, PURPLE, RED, SAND, STONE, WIDTH, WOOD } from '../draw'
 import type { Canvas } from '../draw'
 import { SURPRISES } from './surprises'
 import type { Surprise } from './surprises'
@@ -230,10 +230,18 @@ const bitOf = ({ arrives, broods, bored }: Acted, { act, isTired, seed, show, si
 /** What he does the rest of the time. The world goes by `seed` too, every other one, so this takes its turns over two. */
 const playOf = ({ plays }: Acted, act: Act, { isTired, seed }: Scene): Play => (act === 'think' && isTired ? (Math.floor(seed / 2) % 2 === 0 ? party : collapsed) : plays[act])
 
-const drawSurprise = (c: Canvas, world: World, draw: Surprise['over'], t: number): void => {
+/** The top left dot of the one at the desk, wherever he is just now. The first row that is wide enough is his head, as nothing else there has his color. */
+const headOf = (c: Canvas): Spot => {
+  for (let y = 0; y < HEIGHT; y++) {
+    const row = c.dots.slice(y * WIDTH + LEFT, (y + 1) * WIDTH)
+    if (row.filter(dot => dot === CLAY).length >= 8) return [LEFT + row.indexOf(CLAY), y]
+  }
+  return [LEFT, c.dy + FLOOR - 10]
+}
+const drawSurprise = (c: Canvas, world: World, draw: Surprise['over'], t: number, head: Spot = [HIM, -10]): void => {
   const { dy } = c
   c.dy += 'scene' in world ? FLOOR : DECK
-  draw?.(c, t)
+  draw?.(c, t, head)
   c.dy = dy
 }
 /** The helpers are behind him. Each comes up from the line once it has what he sends it, and goes back down when its work is over. */
@@ -265,7 +273,11 @@ export const perform = (c: Canvas, world: World, moment: Moment): void => {
     c.dy += Math.round(sunk * SINKS)
     world.scene(c, moment)
     c.dx = LEFT
-    if (surprise !== undefined) drawSurprise(c, world, SURPRISES[moment.world].draw, surprise)
+    if (surprise === undefined) return
+    const { draw, over } = SURPRISES[moment.world]
+    const head = headOf(c)
+    drawSurprise(c, world, draw, surprise)
+    drawSurprise(c, world, over, surprise, [head[0] - c.dx, head[1] - c.dy - FLOOR])
     return
   }
   const now = bitOf(world, moment)
@@ -286,11 +298,11 @@ export const perform = (c: Canvas, world: World, moment: Moment): void => {
   const wanted = { ...REST, ...(grip?.pose ?? play.pose(t, s)) }
   const pose = isChanging ? blend({ ...REST, ...playOf(world, was, moment).pose(age + 1, s) }, wanted, ease(age, 0, 0.25)) : wanted
   // He can't help but look
-  if (surprise !== undefined) wanted.x = -1
+  if (surprise !== undefined && grip === undefined) wanted.x = -1
   c.dy += grip?.down ?? 0
   if (grip === undefined) play.under?.(c, t)
   const asked = grip?.eyes ?? play.eyes?.(t) ?? 'open'
-  const him = clawd(c, HIM, DECK, play === party ? PARTY : world.hat ?? hatFor(seed, new Date().getMonth() === 11), pose, asked === 'open' && s % 4.3 < 0.13 ? 'shut' : asked)
+  const him = clawd(c, HIM, DECK, grip?.hat ?? (play === party ? PARTY : world.hat ?? hatFor(seed, new Date().getMonth() === 11)), pose, asked === 'open' && s % 4.3 < 0.13 ? 'shut' : asked, grip?.isBurnt)
   if (surprise !== undefined && surprise < 1.2) c.letter(HIM + 5, him.top - 3, '!', LINE)
   if (now !== undefined && now.bit !== world.arrives) c.dy += Math.round(BELOW * (1 - ease(t, 0, 0.3) + ease(t, now.bit.lasts - 0.3, now.bit.lasts)))
   // Next to what he left running there is no room for anything else

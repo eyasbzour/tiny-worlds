@@ -39,21 +39,21 @@ Your choice of worlds is saved and applies to new sessions too.
 
 ![A still from each of the eleven worlds](docs/worlds.png)
 
-Each world has its own way of showing the same things. Editing is painting a picture in one and playing the piano in another. Every 4 to 15 messages somebody drops by unannounced:
+Each world has its own way of showing the same things. Editing is painting a picture in one and playing the piano in another. Every 4 to 15 messages somebody drops by unannounced and does something to him:
 
-| World | Clawd is | Who drops by |
+| World | Clawd is | What happens to him |
 |---|---|---|
-| `ship` | a sailor | a kraken that drags him under, then spits him out |
-| `desk` | at his computer | a cat |
-| `cave` | a miner | a dinosaur |
-| `painter` | a painter | a snail that leaves a trail of paint |
-| `farm` | a farmer | a flying saucer that takes the cow |
-| `space` | an astronaut | a whale |
-| `detective` | a detective | the thief, behind his back |
-| `wizard` | a wizard | a dragon |
-| `kitchen` | a chef | a mouse after the cheese |
-| `train` | a train conductor | a turtle on a balloon |
-| `orchestra` | a conductor | an opera singer |
+| `ship` | a sailor | a kraken drags him under, then spits him out |
+| `desk` | at his computer | a cat sits on his head while he works |
+| `cave` | a miner | a dinosaur picks him up and shakes him |
+| `painter` | a painter | a snail slides across his face and leaves paint on it |
+| `farm` | a farmer | a flying saucer takes the cow, then finds him too heavy |
+| `space` | an astronaut | a whale gives him a ride |
+| `detective` | a detective | a thief takes his hat, but it doesn't fit |
+| `wizard` | a wizard | a dragon burns him black |
+| `kitchen` | a chef | a mouse sits on his hat and steers him |
+| `train` | a train conductor | he hangs on to a turtle with a balloon, until it pops |
+| `orchestra` | a conductor | an opera singer blows his hat off |
 
 ![The surprise visitor of each world](docs/surprises.gif)
 
