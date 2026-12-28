@@ -84,11 +84,13 @@ export const clawd = (c: Canvas, x: number, y: number, hat: Hat, pose: Pose, eye
   face?.(c, left, top)
 
   const [ex, ey] = [Math.round(pose.x), top + 2]
+  // Open eyes are two dots high. Across two rows of characters they would smear, so then they stay in the lower one
+  const open = ey + ((ey + Math.round(c.dy) + 1) % 4 === 0 ? 1 : 0)
   const at = [left + 2 + near + ex, left + 9 - near + ex] as const
   at.forEach((eye, i) => {
     if (eyes === 'happy') c.rect(eye - i, ey, 2, 1, ink)
     else if (eyes === 'shut' || (eyes === 'wink' && i === 0)) c.rect(eye - 1 + i, ey + 1, 2, 1, ink)
-    else c.rect(eye, ey, 1, 2, ink)
+    else c.rect(eye, open, 1, 2, ink)
   })
   putHat(c, hat, left, top)
 

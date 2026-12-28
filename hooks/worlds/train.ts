@@ -10,12 +10,12 @@ const NIGHT = '#2c3a66', HILLS = '#24504a'
 
 /** Are they late? */
 const think: Play = {
-  pose: t => ({ x: 1, right: 2, up: t % 1.2 < 0.12 ? 1 : 0 }),
+  pose: t => ({ x: 1, right: 2, up: t % 2 < 0.2 ? 1 : 0 }),
   draw: (c, { t, him: { hand: [x, y] } }) => {
     c.rect(x + 5, y - 6, 2, 1, GOLD)
     c.disc(x + 6, y - 1, 4, GOLD)
     c.disc(x + 6, y - 1, 3, PAPER)
-    const at = Math.floor(t * 4) * 0.5
+    const at = Math.floor(t * 2) * 0.5
     c.line(x + 6, y - 1, x + 6 + 2 * Math.cos(at), y - 1 + 2 * Math.sin(at), RED)
     c.rect(x + 6, y - 3, 1, 3, INK)
   },
@@ -38,7 +38,7 @@ const readAct: Play = {
 }
 
 /** Seconds from one hole in a ticket to the next, when in that he makes it, and how many a ticket gets. */
-const PUNCH = 0.9, BITES = 0.45, HOLES = 3
+const PUNCH = 1.4, BITES = 0.7, HOLES = 3
 const edit: Play = {
   pose: t => ({ x: 1, right: track(t % PUNCH, [0, 3], [BITES, 1], [BITES + 0.2, 1], [PUNCH, 3]) }),
   draw: (c, { t, him: { hand: [x, y] } }) => {
@@ -62,38 +62,39 @@ const edit: Play = {
 }
 
 /** Seconds from one departure to the next, and when he blows his whistle. */
-const LEAVES = 3.4, BLOWS = 1, STOPS = 2.2
+const LEAVES = 5.4, BLOWS = 1.6, STOPS = 3.4
 const command: Play = {
-  pose: t => ({ x: 1, right: track(t % LEAVES, [0.3, 0], [0.7, 5], [STOPS + 0.3, 5], [STOPS + 0.8, 0]), squash: track(t % LEAVES, [BLOWS - 0.2, 0], [BLOWS, 1], [STOPS, 1], [STOPS + 0.2, 0]) }),
+  pose: t => ({ x: 1, right: track(t % LEAVES, [0.4, 0], [1.1, 5], [STOPS + 0.4, 5], [STOPS + 1.1, 0]) }),
   eyes: t => (t % LEAVES > BLOWS && t % LEAVES < STOPS ? 'shut' : 'open'),
   draw: (c, { t, him: { hand: [x, y] } }) => {
     const p = t % LEAVES
     // The signal in his hand
-    c.rect(x + 2, y - 3, 2, 6, WOOD)
+    c.rect(x + 2, y - 3, 2, 5, WOOD)
     c.disc(x + 3, y - 7, 4, PAPER)
-    c.disc(x + 3, y - 7, 3, p > 0.7 && p < STOPS + 0.4 ? GREEN : RED)
+    c.disc(x + 3, y - 7, 3, p > 1.1 && p < STOPS + 0.4 ? GREEN : RED)
     if (p < BLOWS || p > STOPS) return
-    c.rect(20, 7, 4, 2, GOLD)
-    const far = 2 * (Math.floor(t * 8) % 2)
-    for (const [dy, long] of [[-3, 2], [0, 4], [3, 2]] as const) c.rect(26 + far, 8 + dy, long, 1, GOLD)
+    // The whistle and its sound each fill half a character, or they would smear
+    c.rect(20, 6, 4, 2, GOLD)
+    const far = 2 * (Math.floor((p - BLOWS) * 2.5) % 2)
+    for (const [y, long] of [[2, 2], [6, 4], [10, 2]] as const) c.rect(26 + far, y, long, 2, GOLD)
   },
 }
 
 /** He looks out of the window, where there is more to see than usual. */
 const web: Play = {
-  pose: s => ({ x: -1, left: 3, lean: -2, right: Math.floor(s / PASSES) % OUTSIDE.length === 2 ? 2 + Math.sin(s * 8) : 0 }),
+  pose: s => ({ x: -1, left: 3, lean: -2, right: Math.floor(s / PASSES) % OUTSIDE.length === 2 ? 2 + Math.sin(s * 5) : 0 }),
   eyes: s => (Math.floor(s / PASSES) % OUTSIDE.length === 2 ? 'happy' : 'open'),
 }
 
 /** By telegraph: dots and dashes, on a strip that gets longer. */
 const DASHES = [1, 3, 1, 1, 3, 3, 1, 3] as const
 const reply: Play = {
-  pose: t => ({ x: 1, right: Math.floor(t * 5) % 3 === 0 ? -2 : -1 }),
+  pose: t => ({ x: 1, right: Math.floor(t * 3) % 3 === 0 ? -2 : -1 }),
   draw: (c, { t }) => {
     c.rect(22, 9, 14, 1, WOOD)
     for (const at of [23, 34]) c.rect(at, 10, 1, 2, WOOD)
     c.rect(22, 8, 6, 1, WOOD)
-    c.rect(23, Math.floor(t * 5) % 3 === 0 ? 7 : 6, 4, 1, GOLD)
+    c.rect(23, Math.floor(t * 3) % 3 === 0 ? 7 : 6, 4, 1, GOLD)
     c.rect(29, 3, 6, 6, GRAY)
     // It comes out at the top, and moves on with every sign
     c.rect(24, 0, 12, 3, PAPER)
@@ -128,7 +129,7 @@ const idle = rests(s => ({ x: 1, right: 7, lean: swings(s) }), (c, { t, s }) => 
 
 /** The signal is red, and it stays red. */
 const stuck: Play = {
-  pose: t => ({ x: 1, up: t % 0.8 < 0.12 ? 1 : 0, left: -1, right: -1 }),
+  pose: t => ({ x: 1, up: t % 1.6 < 0.2 ? 1 : 0, left: -1, right: -1 }),
   eyes: t => (t % 4 > 3.2 ? 'shut' : 'open'),
   draw: (c, { t }) => {
     c.rect(26, 0, 2, 12, GRAY)
@@ -144,7 +145,7 @@ const stuck: Play = {
 
 const isMoving = ({ act }: Moment): boolean => act !== 'done' && act !== 'idle' && act !== 'stuck'
 /** What goes by outside, and seconds for each. */
-const PASSES = 1.8
+const PASSES = 3
 const OUTSIDE = [
   ['...GG...', '..GGGG..', '.GGGGGG.', '.GGGGGG.', '...ww...', '...ww...', '...ww...'], // a tree
   ['...rr...', '..rrrr..', '.rrrrrr.', 'rrrrrrrr', '.pppppp.', '.pyppyp.', '.pppppp.'], // a house
@@ -160,7 +161,7 @@ const view = (c: Canvas, { act, age, s, storm }: Moment, isMoving: boolean): voi
   c.rect(x + 2, y + 2, 2, 2, PAPER)
   const inside = (at: number, up: number, color: string): void => { if (at >= x && at < x + wide) c.dot(at, up, color) }
   // Hills, which go by slowly
-  const far = isMoving ? s * 3 : 0
+  const far = isMoving ? s * 1.8 : 0
   for (let i = 0; i < wide; i++) {
     const hill = Math.round(1 + Math.sin((i + far) * 0.35))
     c.rect(x + i, GROUND - hill, 1, y + high - GROUND + hill, HILLS)
@@ -188,9 +189,9 @@ export const train: World = {
   hat: CAP,
   // He nearly misses it
   arrives: {
-    lasts: 3,
-    pose: t => ({ lean: 2 * Math.round(track(t, [0, -46], [1.7, -18], [2.3, 0]) / 2), up: t < 1.7 ? Math.floor(t * 9) % 2 : track(t, [1.7, 0], [2, 7], [2.3, 0]), squash: track(t, [2.3, 0], [2.4, 2], [2.7, 0]), left: t < 2.3 ? 2 : 0, right: t < 2.3 ? 3 : 0, x: 1 }),
-    eyes: t => (t > 2.4 ? 'happy' : 'open'),
+    lasts: 4,
+    pose: t => ({ lean: 2 * Math.round(track(t, [0, -46], [2.5, -18], [3.2, 0]) / 2), up: t < 2.5 ? Math.floor(t * 5) % 2 : track(t, [2.5, 0], [2.85, 7], [3.2, 0]), squash: track(t, [3.2, 0], [3.3, 2], [3.6, 0]), left: t < 3.2 ? 2 : 0, right: t < 3.2 ? 3 : 0, x: 1 }),
+    eyes: t => (t > 3.3 ? 'happy' : 'open'),
   },
   // He counts the passengers, and has to start again
   broods: {
@@ -203,12 +204,12 @@ export const train: World = {
     // Tea, which won't keep still
     {
       lasts: 6,
-      pose: t => ({ x: 1, right: t > 3.6 && t < 4.8 ? 3 : 1 + (Math.floor(t * 6) % 2) }),
+      pose: t => ({ x: 1, right: t > 3.6 && t < 4.8 ? 3 : 1 + (Math.floor(t * 4) % 2) }),
       eyes: t => (t > 3.6 && t < 5.4 ? 'happy' : 'open'),
       draw: (c, { t, s, him: { hand: [x, y] } }) => {
         c.rect(x + 2, y - 2, 4, 3, PAPER)
         c.rect(x + 6, y - 1, 1, 1, PAPER)
-        if (t < 3.6 && Math.floor(t * 6) % 3 === 0) c.rect(x + 7, y - 4, 1, 1, RIM)
+        if (t < 3.6 && Math.floor(t * 4) % 3 === 0) c.rect(x + 7, y - 4, 1, 1, RIM)
         puffs(c, s * 0.7, [x + 4, y - 5], 6)
       },
     },
