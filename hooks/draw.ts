@@ -78,9 +78,18 @@ const OLDER = new Map<number, number>([
 ])
 let next = 0x1cd00
 export const FINE: readonly string[] = Array.from({ length: 256 }, (_, mask) => String.fromCodePoint(OLDER.get(mask) ?? next++))
-/** For fonts without those: only quarters, which every font has. */
+/** For fonts without those: only quarters, which most have. */
 const coarse = (mask: number): number =>
   [0x05, 0x0a, 0x50, 0xa0].reduce((sum, quarter) => ((mask & quarter) !== 0 ? sum | quarter : sum), 0)
+
+/** For the old Windows console, whose fonts have no quarters either: the half, or the whole or nothing, that is most like it. Of two as good it is the first, so that eyes stay. */
+const HALVES = [0x0f, 0xf0, 0x55, 0xaa, 0xff, 0x00]
+const unlike = (one: number, other: number): number => [...(one ^ other).toString(2)].filter(bit => bit === '1').length
+const half = (mask: number): number => HALVES.reduce((a, b) => (unlike(b, mask) < unlike(a, mask) ? b : a))
+
+/** The finest blocks that the terminal's font has. */
+export type Blocks = 'fine' | 'quarters' | 'halves'
+const SHAPES: Readonly<Record<Blocks, (mask: number) => number>> = { fine: mask => mask, quarters: coarse, halves: half }
 
 const rgb = (color: string): number[] => [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16))
 /** How far off a dot is in some other color. Clawd's own is a last resort for anything else, such as the wood he stands on. */
@@ -110,7 +119,7 @@ const characterOf = (all: readonly Dot[]): { mask: number; color?: string; back?
 const known = new Map<string, ReturnType<typeof characterOf>>()
 
 /** The last `rows` rows of the picture. */
-export const cells = ({ dots, letters }: Canvas, isFine: boolean, rows = ROWS): Run[][] =>
+export const cells = ({ dots, letters }: Canvas, blocks: Blocks, rows = ROWS): Run[][] =>
   Array.from({ length: rows }, (_, i) => {
     const row = ROWS - rows + i
     const runs: Run[] = []
@@ -121,7 +130,7 @@ export const cells = ({ dots, letters }: Canvas, isFine: boolean, rows = ROWS): 
       if (known.size > 5000) known.clear()
       known.set(key, one)
       const letter = one.mask === 0 && one.back === undefined ? letters.get(row * COLUMNS + column) : undefined
-      const text = letter?.text ?? FINE[isFine ? one.mask : coarse(one.mask)] ?? ' '
+      const text = letter?.text ?? FINE[SHAPES[blocks](one.mask)] ?? ' '
       const [color, back] = [letter?.color ?? one.color, one.back]
       const last = runs.at(-1)
       if (last !== undefined && last.color === color && last.backgroundColor === back) last.text += text

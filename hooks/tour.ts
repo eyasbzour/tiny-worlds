@@ -2,7 +2,7 @@ import type { DeskAct, Doing, Scene, World } from '../types'
 import { WORLDS } from './worlds'
 import { SURPRISES } from './worlds/surprises'
 
-// What `/world` shows: everything that can happen in a world, one after another.
+// What `/world demo` shows: everything that can happen in a world, one after another.
 
 export const START: Scene = { world: 'ship', act: 'idle', seed: 0, helpers: 0, storm: 0, isTired: false }
 const AT_REST: Doing = { act: 'idle', computer: 0, task: null, helpers: [], born: 3 }

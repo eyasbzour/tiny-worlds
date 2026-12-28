@@ -22,18 +22,20 @@ In the desktop app, click **+** next to the message box in the Code tab, then **
 
 | Type | What happens |
 |---|---|
-| `/world` | Plays every scene of the current world, in about two minutes, or until your next message |
-| `/world ship` | Takes a look at the ship and plays its scenes until your next message. Nothing is saved |
-| `/world pin ship` | Stays on the ship. `/world pin` stays where he is now |
+| `/world` | Mixes all the worlds that are on, one per message |
+| `/world ship` | Stays on the ship in this session |
+| `/world pin ship` | Stays on the ship here and in every session you start from now on. `/world pin` pins the world he is in |
+| `/world unpin` | Lets go of the pin and mixes them again |
+| `/world demo ship` | Plays every scene of the ship, in about two minutes, or until your next message. He doesn't follow Claude meanwhile, and nothing is saved. `/world demo` plays the world he is in |
 | `/world order ship farm wizard` | Goes through these in this order, one per message, then starts over. You can name a world more than once |
-| `/world random` | Mixes all the worlds that are on |
+| `/world random` | The same as `/world` |
 | `/world only ship farm` | Turns every other world off |
 | `/world off cave train` | Turns these off |
 | `/world on cave` | Turns it back on. `/world on all` turns on everything |
 | `/world list` | Names all the worlds, and shows where he is, which are off and what you have chosen |
 | `/world off` and `/world on` | Hides Clawd and brings him back |
 
-Every session has a Clawd of its own, so `pin`, `order` and `random` only count for the session you type them in. Which worlds are on or off is saved for all of them. For the same world everywhere, use `/world only ship`.
+Every session has a Clawd of its own, so these only count for the session you type them in. The one exception is `pin`, which is saved: every new session starts in that world. Sessions that are already open stay as they are, and in any of them you can still choose something else.
 
 ## The worlds
 
@@ -83,7 +85,7 @@ He stands on top of notices and queued messages. If there is no room for him, he
 
 ## Good to know
 
-- I have only used it in Windows Terminal on Windows 11, with Claude Code 2.1.358. In other terminals it draws with coarser blocks, because their fonts may lack the fine ones.
+- I have only used it in Windows Terminal on Windows 11, with Claude Code 2.1.358. In other terminals it draws with coarser blocks, because their fonts may lack the fine ones. The old Windows console, where a Command Prompt opens when you run it as administrator, gets the coarsest.
 - The desktop app is new in 0.9.0. So far I have only tested the drawing with Claude Code's own test tools, so please open an issue if something looks off.
 - Thin lines across Clawd in a terminal come from the font size. A character is often an odd number of pixels high, so the edges between rows get blended. Zooming in or out a step can change that.
 - He is gone while Claude asks for permission to run something. Claude Code hides the message box then, and mods can only draw there when the chat leaves room.

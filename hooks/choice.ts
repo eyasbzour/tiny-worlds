@@ -5,11 +5,8 @@ export const NAMES = Object.keys(WORLDS) as World[]
 export const isWorld = (name: unknown): name is World => typeof name === 'string' && Object.hasOwn(WORLDS, name)
 const onOf = ({ off }: Choice): World[] => NAMES.filter(name => !off.includes(name))
 
-/** Which worlds are off, from what was kept, without anything this version doesn't know. */
-export const offOf = (kept: unknown): World[] => {
-  const { off } = Object(kept) as { off?: unknown }
-  return Array.isArray(off) ? off.filter(isWorld) : []
-}
+/** What a session starts with, from the pin that was kept, if this version knows that world. */
+export const startOf = (pin: unknown): Choice => ({ off: [], order: isWorld(pin) ? [pin] : [] })
 
 /** Where he is next: the next one in the order, or else any that is on, but not the same twice in a row. */
 export const worldFor = ({ world, place = 0 }: Scene, choice: Choice): World => {
@@ -25,7 +22,7 @@ export const tell = (choice: Choice): string => {
   const { off, order } = choice
   const on = onOf(choice)
   const now =
-    order.length === 1 ? `Pinned in this session: ${order[0]}. Type /world random to mix them again.`
+    order.length === 1 ? `Staying in this session: ${order[0]}. Type /world to mix them again.`
     : order.length > 1 ? `In this session in this order, one per message: ${order.join(', ')}.`
     : on.length === 1 ? `Only ${on[0]} is on.`
     : `Mixed at random, one per message: ${on.join(', ')}.`
@@ -42,9 +39,10 @@ export const list = (choice: Choice, now: World): string => {
 
 /** What becomes of the choice with what was typed after `/world`, or why nothing does. `now` is the world he is in. */
 export const choose = (was: Choice, words: readonly string[], now: World): Choice | string => {
-  const [first = ''] = words
-  if (words.length === 1 && first === 'random') return { ...was, order: [] }
+  const [first = 'random'] = words
+  if (words.length <= 1 && (first === 'random' || first === 'unpin')) return { ...was, order: [] }
   if (words.length === 1 && first === 'pin') return choose(was, ['pin', now], now)
+  if (words.length === 1 && isWorld(first)) return choose(was, ['pin', first], now)
   if (words.every(isWorld)) return `To go through these in turn, type /world order ${words.join(' ')}`
   if (!/^(on|off|only|order|pin)$/.test(first)) return `There is no "${first}". The worlds are ${NAMES.join(', ')}.`
 

@@ -3,7 +3,7 @@ import type { Beneath, ClientModule } from 'claude-code'
 import type { Act, Scene, World } from '../types'
 import { FRAME_MS } from './busy/motion'
 import { Canvas, cells, COLUMNS, LEFT, LINE, ROWS } from './draw'
-import type { Run } from './draw'
+import type { Blocks, Run } from './draw'
 import { APP_COLUMNS, APP_ROWS, asInTerminal, tilesOf } from './tiles'
 import type { Tiles } from './tiles'
 import { WORLDS } from './worlds'
@@ -11,8 +11,8 @@ import { SURPRISES } from './worlds/surprises'
 import { FLIES, isBare, perform, ROOM, STAYS } from './worlds/play'
 import type { Helper } from './worlds/play'
 
-/** `isFine` is whether the terminal's font has the finer blocks, and `isApp` whether this is the desktop app and no terminal at all. Over a question, where the message box isn't there, the picture is `rows` high and ends above the line. */
-type Props = Scene & { isFine: boolean; isApp?: boolean; rows?: number }
+/** `blocks` is what the terminal's font has to draw him with, and `isApp` whether this is the desktop app and no terminal at all. Over a question, where the message box isn't there, the picture is `rows` high and ends above the line. */
+type Props = Scene & { blocks: Blocks; isApp?: boolean; rows?: number }
 /** Rows of characters for a terminal, or boxes for the app. */
 type Picture = Run[][] | Tiles
 /** How long he is pleased with a finished response, in seconds, before he rests. */
@@ -156,7 +156,7 @@ const paint = ({ now, props, act, was, actAt, ducksAt, hasDucked, crew, cameAt, 
   }
 
   if (props.isApp === true) return tilesOf(canvas)
-  const all = cells(canvas, props.isFine, rows)
+  const all = cells(canvas, props.blocks ?? 'quarters', rows)
 
   return props.rows === undefined ? all : all.slice(0, -1)
 }
