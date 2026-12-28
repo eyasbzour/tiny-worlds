@@ -7,7 +7,7 @@ import type { Bit, Play, World } from './play'
 
 /** Darker than any paper or hat, so that the sail stays behind him. */
 const SAIL = '#b9ab8c'
-const FOG = '#55625d'
+const FOG = '#55625d', GLASS = '#2c3a66'
 
 // ---- What he does ----
 
@@ -162,11 +162,12 @@ const broods: Bit = {
   pose: t => ({ x: t < 3.2 ? Math.sin(t * t * 1.5) : 0, lean: t > 3.2 && t < 4.7 ? 2 * Math.round(Math.sin(t * 5)) : 0 }),
   eyes: t => (t > 3.2 && t < 4.7 ? 'shut' : 'open'),
   draw: (c, { t, him: { top } }) => {
-    c.disc(29, 2, 5, GOLD)
-    c.disc(29, 2, 4, PAPER)
+    const [x, y] = [28, -2]
+    c.disc(x, y, 6, GOLD)
+    c.disc(x, y, 5, GLASS)
+    // A needle with two ends, or it would be a clock. It stays out of the characters that the rim is in.
     const at = t * t * 1.5
-    c.line(29, 2, 29 + 3 * Math.cos(at), 2 + 3 * Math.sin(at), RED)
-    c.rect(29, 2, 1, 1, INK)
+    for (const [way, color] of [[1, RED], [-1, PAPER]] as const) for (const far of [1, 2, 3]) c.rect(x - 0.5 + way * far * Math.cos(at), Math.max(y - 2, y - 0.5 + way * far * Math.sin(at)), 2, 2, color)
     if (t > 3.2 && t < 4.7) for (let i = 0; i < 3; i++) c.rect(13 + 2 * Math.round(4 * Math.cos(t * 5 + i * 2.1)), top - 3 + Math.round(Math.sin(t * 5 + i * 2.1)), 2, 1, GOLD)
   },
 }
