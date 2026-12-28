@@ -1,4 +1,4 @@
-import { apprentice, FROG, POINTED } from '../clawd'
+import { apprentice, beard, FROG, POINTED } from '../clawd'
 import { BLUE, GOLD, GRAY, GREEN, INK, LINE, MINT, PALE, PAPER, PURPLE, RED, SAND, STONE, WOOD } from '../draw'
 import type { Canvas } from '../draw'
 import { ASLEEP, cheers, DECK, HIM, INKS, jumps, lines, pileAt, puffs, rests, track, visit } from './play'
@@ -164,6 +164,7 @@ export const wizard: World = {
   ducks: 20,
   from: -6,
   hat: POINTED,
+  skin: { face: (c, x, y) => beard(c, x, y, 5) },
   // Out of a puff of smoke
   arrives: {
     lasts: 2,
@@ -175,14 +176,17 @@ export const wizard: World = {
       for (const [dx, dy, color] of [[-5, 2, PURPLE], [5, 3, PURPLE], [0, -3, PALE], [1, 5, PURPLE]] as const) c.disc(14 + dx, 5 + dy - t * 4, r * (color === PALE ? 0.6 : 0.8), color)
     },
   },
-  // For so long that he gets a beard
+  // For so long that his beard gets to the floor, and goes on from there
   broods: {
     lasts: 5.4,
     pose: t => ({ x: 1, right: t < 4.4 ? 0 : 3 }),
     eyes: t => (t > 3 && t < 4.4 ? 'shut' : t >= 4.4 ? 'happy' : 'open'),
     draw: (c, { t }) => {
-      const long = Math.round(track(t, [0.6, 0], [4, 7]))
-      if (t < 4.4) for (let i = 0; i < long; i++) c.rect(HIM + 2 + Math.max(0, i - 3), 5 + i, 8 - 2 * Math.max(0, i - 3), 1, PAPER)
+      if (t < 4.4) {
+        beard(c, HIM, DECK - 10, Math.round(track(t, [0.4, 5], [1.4, 6])))
+        const far = 2 * Math.round(track(t, [1.3, 0], [4, 10]))
+        if (far > 0) c.rect(HIM + 6, DECK - 2, far, 2, PAPER)
+      }
       else sparks(c, t - 4.4, 14, 8, PAPER)
     },
   },

@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Act, Choice, Scene } from '../types'
-import { choiceOf, choose, isWorld, list, NAMES, tell, worldFor } from './choice'
+import { choose, isWorld, list, NAMES, offOf, tell, worldFor } from './choice'
 import { compacted, deskFor, ends, gets, getsUp, helpersNow, joins, leaves, leavesRunning, missed, resume, sitsDown, stillRuns, waits, writes } from './crew'
 import { COLUMNS, ROWS } from './draw'
 import { APP_COLUMNS, APP_ROWS } from './tiles'
@@ -13,6 +13,8 @@ const scene = atom({ plugin: 'tiny-worlds', key: 'scene' } as const, START)
 const tour = atom({ plugin: 'tiny-worlds', key: 'tour' } as const, null)
 /** Whether it was sent away with `/world off`. */
 const isHidden = atom({ plugin: 'tiny-worlds', key: 'isHidden' } as const, false)
+/** The order the worlds come in, in this session alone. A single one is pinned. */
+const order = atom({ plugin: 'tiny-worlds', key: 'order' } as const, [])
 
 /** From how much of the 5-hour limit he is worn out, in percent. */
 const TIRED_FROM = 85
@@ -71,8 +73,8 @@ const write = async ($: EngineInterface, to: string): Promise<void> => {
 const LETTER = /^[^<]*<cross-session-message\b/
 const ENDED = /<task-id>([\w-]+)<\/task-id>(?:\s*<([\w-]+)>[^<]*<\/\2>)*?\s*<status>(\w+)<\/status>/g
 
-/** Which worlds may come. It is the same for all sessions, so it is read anew each time. */
-const chosen = async ($: EngineInterface): Promise<Choice> => choiceOf(await $.store.get('choice').catch(() => undefined))
+/** Which worlds may come. What is off is the same for all sessions, so it is read anew each time. */
+const chosen = async ($: EngineInterface): Promise<Choice> => ({ off: offOf(await $.store.get('choice').catch(() => undefined)), order: await read($, order) })
 
 /** Someone comes by after this many messages, at the least and at the most. */
 const VISITS = { least: 4, most: 15 }
@@ -90,7 +92,7 @@ const play = ($: EngineInterface, mine: number, stops: readonly Stop[], i = 0): 
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'world', description: `Choose the tiny worlds. /world ship takes a look there, /world pin ship stays there, /world order ship farm goes through them, /world random mixes them, /world only, off or on with names says which may come, /world list names them all, /world off and on hides and shows him. There are ${NAMES.join(', ')}.`, argumentHint: '[name | pin | order | random | only | off | on | list]', immediate: true }).catch(() => undefined)
+    await $.command.register({ name: 'world', description: `Choose the tiny worlds. /world ship takes a look there, /world pin ship stays there in this session, /world order ship farm goes through them, /world random mixes them, /world only, off or on with names says which may come in all sessions, /world list names them all, /world off and on hides and shows him. There are ${NAMES.join(', ')}.`, argumentHint: '[name | pin | order | random | only | off | on | list]', immediate: true }).catch(() => undefined)
     isInTerminal = e.surface === 'terminal'
     // A reload may come in the middle of anything, so he starts at rest.
     const choice = await chosen($)
@@ -107,6 +109,8 @@ export const register: Register = on => {
   on('turn.start', async ($, e, next) => {
     if (e.agentId === undefined) {
       act = 'think'
+      // From here on he shows what Claude does, not the rest of a tour
+      play($, ++tours, [])
       sitsDown()
       const desk = deskFor(act)
       const choice = await chosen($)
@@ -234,10 +238,11 @@ export const register: Register = on => {
       const choice = choose(was, words, (await read($, scene)).world)
       if (typeof choice === 'string') return say(choice)
       try {
-        await $.store.set('choice', choice)
+        if (choice.off !== was.off) await $.store.set('choice', { off: choice.off })
       } catch {
         return say('That could not be saved, so nothing has changed. Try it again.')
       }
+      await update($, order, () => choice.order)
       // It shows at once, unless he is somewhere he may stay. An order starts with the next message.
       await update($, scene, now => {
         const isFine = choice.order.length === 0 && !choice.off.includes(now.world)

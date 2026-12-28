@@ -22,8 +22,8 @@ In the desktop app, click **+** next to the message box in the Code tab, then **
 
 | Type | What happens |
 |---|---|
-| `/world` | Plays every scene of the current world, in under two minutes |
-| `/world ship` | Takes a look at the ship and plays its scenes. Nothing is saved |
+| `/world` | Plays every scene of the current world, in about two minutes, or until your next message |
+| `/world ship` | Takes a look at the ship and plays its scenes until your next message. Nothing is saved |
 | `/world pin ship` | Stays on the ship. `/world pin` stays where he is now |
 | `/world order ship farm wizard` | Goes through these in this order, one per message, then starts over. You can name a world more than once |
 | `/world random` | Mixes all the worlds that are on |
@@ -33,7 +33,7 @@ In the desktop app, click **+** next to the message box in the Code tab, then **
 | `/world list` | Names all the worlds, and shows where he is, which are off and what you have chosen |
 | `/world off` and `/world on` | Hides Clawd and brings him back |
 
-Your choice of worlds is saved and applies to new sessions too.
+Every session has a Clawd of its own, so `pin`, `order` and `random` only count for the session you type them in. Which worlds are on or off is saved for all of them. For the same world everywhere, use `/world only ship`.
 
 ## The worlds
 

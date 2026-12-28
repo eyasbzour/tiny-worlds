@@ -1,14 +1,14 @@
 import type { World as Name } from '../../types'
 import { BLUE, CLAY, GOLD, GRAY, INK, PALE, PAPER, PURPLE, RED, RIM, SOOT } from '../draw'
-import { FEDORA, POINTED, putHat, TOP_HAT } from '../clawd'
-import type { Eyes, Hat, Pose, Spot } from '../clawd'
+import { BURNT, FEDORA, POINTED, putHat, TOP_HAT } from '../clawd'
+import type { Eyes, Hat, Pose, Skin, Spot } from '../clawd'
 import type { Canvas } from '../draw'
 import { HIM, INKS, track } from './play'
 
 // Now and then someone comes by whom nobody expected, from the left, where the helpers would be, and does something to him.
 
-/** What is done to him: how he holds himself, his eyes, how many dots he is pulled down, and what he has on his head if that isn't his hat. */
-type Grip = { pose: Partial<Pose>; eyes?: Eyes; down?: number; hat?: Hat; isBurnt?: boolean }
+/** What is done to him: how he holds himself, his eyes, how many dots he is pulled down, what he has on his head if that isn't his hat, and what he looks like. */
+type Grip = { pose: Partial<Pose>; eyes?: Eyes; down?: number; hat?: Hat; skin?: Skin }
 /** `y` is 0 on the message box's line here, and what is above it is below 0. */
 export type Surprise = {
   lasts: number
@@ -62,7 +62,7 @@ const saucerAt = (t: number): Spot => [across(t, [0, -34], [3.5, -34], [4.4, HIM
 const rides = (t: number): number => Math.round(track(t, [2.8, 0], [4, 10], [5, 6], [6.2, 12], [7.4, 12]))
 /** When the dragon's fire comes and goes, and when he shakes off the soot. */
 const FIRES = 2.8, OUT = 4.6, SHAKES = 6.8
-const BURNT: Hat = POINTED.slice(2).map(row => row.replace(/[py]/g, 'd'))
+const BURNT_HAT: Hat = POINTED.slice(2).map(row => row.replace(/[py]/g, 'd'))
 /** Which way the mouse pulls him. */
 const steers = (t: number): number => (Math.floor(t * 1.8) % 2 === 0 ? -1 : 1)
 /** When the balloon has had enough. */
@@ -312,8 +312,7 @@ export const SURPRISES: Readonly<Record<Name, Surprise>> = {
       return {
         pose: { x: 0, lean: rattles(t, SHAKES, SHAKES + 1.4) + rattles(t, FIRES + 0.4, OUT, 12), left: isInIt ? 5 : 0, right: isInIt ? 5 : 0 },
         eyes: t > SHAKES && t < SHAKES + 1.4 ? 'shut' : 'open',
-        isBurnt,
-        ...(isBurnt && { hat: BURNT }),
+        ...(isBurnt && { hat: BURNT_HAT, skin: BURNT }),
       }
     },
   },

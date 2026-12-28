@@ -1,6 +1,6 @@
 import type { Act, Scene } from '../../types'
 import { blend, clawd, hatFor, hopOf, PARTY, REST, RING } from '../clawd'
-import type { Eyes, Hat, Him, Little, Mood, Pose, Spot } from '../clawd'
+import type { Eyes, Hat, Him, Little, Mood, Pose, Skin, Spot } from '../clawd'
 import { BLUE, BROWN, CLAY, DARK, GOLD, GRAY, GREEN, HEIGHT, INK, LEFT, LINE, MINT, NAVY, PALE, PAPER, PURPLE, RED, SAND, STONE, WIDTH, WOOD } from '../draw'
 import type { Canvas } from '../draw'
 import { SURPRISES } from './surprises'
@@ -201,6 +201,8 @@ type Acted = {
   ducks: number
   /** What he always wears here. Anywhere else it is another hat with each message. */
   hat?: Hat
+  /** What he looks like here, if not as he always does. */
+  skin?: Skin
   behind: (c: Canvas, moment: Moment) => void
   /** One of the helpers. Where he stands on the line itself, that hides the last two dots of it. */
   helper: Little
@@ -302,7 +304,7 @@ export const perform = (c: Canvas, world: World, moment: Moment): void => {
   c.dy += grip?.down ?? 0
   if (grip === undefined) play.under?.(c, t)
   const asked = grip?.eyes ?? play.eyes?.(t) ?? 'open'
-  const him = clawd(c, HIM, DECK, grip?.hat ?? (play === party ? PARTY : world.hat ?? hatFor(seed, new Date().getMonth() === 11)), pose, asked === 'open' && s % 4.3 < 0.13 ? 'shut' : asked, grip?.isBurnt)
+  const him = clawd(c, HIM, DECK, grip?.hat ?? (play === party ? PARTY : world.hat ?? hatFor(seed, new Date().getMonth() === 11)), pose, asked === 'open' && s % 4.3 < 0.13 ? 'shut' : asked, grip?.skin ?? world.skin)
   if (surprise !== undefined && surprise < 1.2) c.letter(HIM + 5, him.top - 3, '!', LINE)
   if (now !== undefined && now.bit !== world.arrives) c.dy += Math.round(BELOW * (1 - ease(t, 0, 0.3) + ease(t, now.bit.lasts - 0.3, now.bit.lasts)))
   // Next to what he left running there is no room for anything else

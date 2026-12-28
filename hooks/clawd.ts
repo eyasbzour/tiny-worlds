@@ -12,8 +12,8 @@ export const PARTY: Hat = ['.....pp.....', '.....pp.....', '....pppp....', '....
 export const HELMET: Hat = ['...yyyyyy...', '.yyyyyyyyyy.', '.yyywwwwyyy.', '.yyywwwwyyy.', 'yyyyyyyyyyyy', 'yyyyyyyyyyyy']
 export const BERET: Hat = ['.....rr.....', '..rrrrrrrr..', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr']
 export const STRAW: Hat = ['....yyyyyyyy....', '....yyyyyyyy....', 'yyyyyyyyyyyyyyyy', 'yyyyyyyyyyyyyyyy']
-/** With a red light on top. */
-export const DOME: Hat = ['.....rr.....', '.....rr.....', '..wwwwwwww..', '..wwwwwwww..', 'wwwwwwwwwwww', 'wwwwwwwwwwww']
+/** The top of the astronaut's helmet, with a red light. */
+export const DOME: Hat = ['.....rr.....', '.....rr.....', '..wwwwwwww..', '.wwwwwwwwww.']
 export const FEDORA: Hat = ['....BBBBBBBB....', '....dddddddd....', 'BBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBB']
 export const POINTED: Hat = ['........pp......', '......pppp......', '......pppp......', '.....pppppp.....', '....pppyyppp....', '....pppppppp....', 'pppppppppppppppp', 'pppppppppppppppp']
 export const TOQUE: Hat = ['..wwwwwwww..', 'wwwwwwwwwwww', 'wwwwwwwwwwww', 'wwwwwwwwwwww', '..wwwwwwww..', '..wwwwwwww..', '..wwwwwwww..', '..wwwwwwww..']
@@ -50,9 +50,24 @@ const WIDE = 12, HIGH = 10, ARMS = 5
 /** Puts a hat on a head, or where one would be, whose left side is at `x` and whose top is at `y`. */
 export const putHat = (c: Canvas, hat: Hat, x: number, y: number): void => c.sprite(x + (WIDE - (hat[0]?.length ?? 0)) / 2, y - hat.length, hat, INKS)
 
-/** `x` is his left side and `y` the floor his feet are on. If he `isBurnt`, he is black, and one sees the whites of his eyes. */
-export const clawd = (c: Canvas, x: number, y: number, hat: Hat, pose: Pose, eyes: Eyes, isBurnt = false): Him => {
-  const [skin, ink] = isBurnt ? [SOOT, PAPER] : [CLAY, INK]
+/** What he looks like, if not as he always does. `face` draws on him, with the top left dot of his head, before his eyes are put in, and those are `near` dots closer to each other. */
+export type Skin = { color?: string; ink?: string; near?: number; face?: (c: Canvas, x: number, y: number) => void }
+/** All that is left to see when he is burnt is the whites of his eyes. */
+export const BURNT: Skin = { color: SOOT, ink: PAPER }
+/** In a white suit, with his face behind the glass. */
+export const SUIT: Skin = {
+  color: PAPER,
+  near: 1,
+  face: (c, x, y) => c.rect(x + 1, y + 1, 10, 4, CLAY),
+}
+/** It starts between his eyes, not in the characters that these are in, gets wider below them, and ends in a point. */
+export const beard = (c: Canvas, x: number, y: number, long: number): void => {
+  c.rect(x + 4, y + 4, 4, long, PAPER)
+  c.rect(x + 2, y + 6, 8, long - 3, PAPER)
+}
+
+/** `x` is his left side and `y` the floor his feet are on. */
+export const clawd = (c: Canvas, x: number, y: number, hat: Hat, pose: Pose, eyes: Eyes, { color: skin = CLAY, ink = INK, near = 0, face }: Skin = {}): Him => {
   const squash = Math.round(pose.squash)
   // Sideways he only moves by whole characters, or his outline would smear
   const [left, feet] = [x + 2 * Math.round(pose.lean / 2), Math.round(y - pose.up)]
@@ -66,8 +81,10 @@ export const clawd = (c: Canvas, x: number, y: number, hat: Hat, pose: Pose, eye
   c.rect(left - 2, low, 2, 2, skin)
   c.rect(left + WIDE, high, 2, 2, skin)
 
+  face?.(c, left, top)
+
   const [ex, ey] = [Math.round(pose.x), top + 2]
-  const at = [left + 2 + ex, left + 9 + ex] as const
+  const at = [left + 2 + near + ex, left + 9 - near + ex] as const
   at.forEach((eye, i) => {
     if (eyes === 'happy') c.rect(eye - i, ey, 2, 1, ink)
     else if (eyes === 'shut' || (eyes === 'wink' && i === 0)) c.rect(eye - 1 + i, ey + 1, 2, 1, ink)

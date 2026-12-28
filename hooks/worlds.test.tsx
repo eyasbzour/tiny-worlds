@@ -125,10 +125,15 @@ test('follows a turn, floats up on notices and queued messages, and goes when it
 })
 
 test('keeps to the worlds and the order that were chosen, and has someone come by every 4 to 15 messages', async ($, on) => {
-  const clock = mock.clock(on, { now: 1 })
+  mock.clock(on, { now: 1 })
   mock.env(on, {})
   // What an older version might have left behind
-  mock.store(on, { choice: { off: ['farmer', 'cave'], order: 'ship' } })
+  let kept: unknown = { off: ['farmer', 'cave'], order: ['ship'] }
+  on('store.get', () => ({ value: kept }))
+  on('store.set', (_, e) => {
+    kept = e.value
+    return { value: undefined }
+  })
   on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100, percent: 40 }, rateLimits: [] } }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   const stage = await $.ui.mount(BESIDE)
@@ -160,17 +165,20 @@ test('keeps to the worlds and the order that were chosen, and has someone come b
   // Neither a look nor the list pins anything
   expect(await world('kitchen')).toMatch(/type \/world pin kitchen/)
   expect(await world('list')).toMatch(/kitchen \(now\) \(off\)/)
-  // Its scenes play to the end first
-  for (const { ms } of tourOf('kitchen')) await clock.advance(ms)
+  // The next message ends the tour
   expect(new Set(await worlds(20))).toEqual(new Set(['wizard', 'train']))
   await world('kitchen')
-  expect(await world('pin')).toMatch(/^Pinned: kitchen/)
+  expect(await world('pin')).toMatch(/^Pinned in this session: kitchen/)
   expect(new Set(await worlds(4))).toEqual(new Set(['kitchen']))
-  expect(await world('list')).toMatch(/kitchen \(now\), .*\nPinned: kitchen/)
+  expect(await world('list')).toMatch(/kitchen \(now\) \(off\), .*\nPinned in this session: kitchen/)
   expect(await world('pin ship farm')).toMatch(/world order ship farm/)
   expect(await world('ship farm')).toMatch(/world order ship farm/)
+  // Other sessions hear of what is on and off, and of nothing else
+  expect(kept).toEqual({ off: NAMES.filter(name => name !== 'wizard' && name !== 'train') })
   await world('random')
-  expect(new Set(await worlds(20))).toEqual(new Set(['wizard', 'train', 'kitchen']))
+  expect(new Set(await worlds(20))).toEqual(new Set(['wizard', 'train']))
+  expect(await world('only farm')).toMatch(/^Only farm is on/)
+  expect(await world('list')).toMatch(/\nOnly farm is on\.$/)
 
   const at = [0, ...visits]
   const gaps = at.slice(1).map((visit, i) => visit - (at[i] ?? 0))

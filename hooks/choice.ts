@@ -5,11 +5,10 @@ export const NAMES = Object.keys(WORLDS) as World[]
 export const isWorld = (name: unknown): name is World => typeof name === 'string' && Object.hasOwn(WORLDS, name)
 const onOf = ({ off }: Choice): World[] => NAMES.filter(name => !off.includes(name))
 
-/** What was kept, without anything this version doesn't know. */
-export const choiceOf = (kept: unknown): Choice => {
-  const { off, order } = Object(kept) as { off?: unknown; order?: unknown }
-  const known = (names: unknown): World[] => (Array.isArray(names) ? names.filter(isWorld) : [])
-  return { off: known(off), order: known(order) }
+/** Which worlds are off, from what was kept, without anything this version doesn't know. */
+export const offOf = (kept: unknown): World[] => {
+  const { off } = Object(kept) as { off?: unknown }
+  return Array.isArray(off) ? off.filter(isWorld) : []
 }
 
 /** Where he is next: the next one in the order, or else any that is on, but not the same twice in a row. */
@@ -26,8 +25,8 @@ export const tell = (choice: Choice): string => {
   const { off, order } = choice
   const on = onOf(choice)
   const now =
-    order.length === 1 ? `Pinned: ${order[0]}. Type /world random to mix them again.`
-    : order.length > 1 ? `In this order, one per message: ${order.join(', ')}.`
+    order.length === 1 ? `Pinned in this session: ${order[0]}. Type /world random to mix them again.`
+    : order.length > 1 ? `In this session in this order, one per message: ${order.join(', ')}.`
     : on.length === 1 ? `Only ${on[0]} is on.`
     : `Mixed at random, one per message: ${on.join(', ')}.`
   return off.length > 0 ? `${now} Off: ${off.join(', ')}.` : now
@@ -38,7 +37,7 @@ export const list = (choice: Choice, now: World): string => {
   const { off, order } = choice
   const marked = NAMES.map(name => `${name}${name === now ? ' (now)' : ''}${off.includes(name) ? ' (off)' : ''}`)
   const isMixed = order.length === 0 && onOf(choice).length > 1
-  return `${marked.join(', ')}.\n${isMixed ? 'Mixed at random, one per message.' : tell({ off: [], order: order.length > 0 ? order : onOf(choice) })}`
+  return `${marked.join(', ')}.\n${isMixed ? 'Mixed at random, one per message.' : tell(choice).replace(/ Off: .*/, '')}`
 }
 
 /** What becomes of the choice with what was typed after `/world`, or why nothing does. `now` is the world he is in. */
@@ -62,5 +61,5 @@ export const choose = (was: Choice, words: readonly string[], now: World): Choic
     const off = NAMES.filter(name => was.off.includes(name) || names.includes(name))
     return off.length === NAMES.length ? 'One of them has to stay on. To hide him altogether, type /world off.' : { off, order: was.order.filter(name => !names.includes(name)) }
   }
-  return { off: was.off.filter(name => !names.includes(name)), order: names }
+  return { ...was, order: names }
 }

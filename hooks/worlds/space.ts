@@ -1,5 +1,5 @@
-import { astronaut, DOME } from '../clawd'
-import { BLUE, GOLD, GRAY, GREEN, LINE, MINT, PALE, PAPER, PURPLE, RED, RIM } from '../draw'
+import { astronaut, DOME, SUIT } from '../clawd'
+import { BLUE, GOLD, GRAY, GREEN, LINE, MINT, PALE, PAPER, PURPLE, RED, RIM, SAND, WOOD } from '../draw'
 
 import { ASLEEP, cheers, DECK, HIM, INKS, jumps, lines, pileAt, rests, track, writing } from './play'
 import type { Play, World } from './play'
@@ -17,18 +17,19 @@ const afloat = <T extends Play>(play: T): T => ({
 
 // ---- What he does ----
 
-/** He joins up the stars. */
-const STARS = [[24, 6], [27, 0], [31, 3], [34, -4], [35, 7]] as const
-const JOINS = 0.7
+/** He joins up the stars, and it turns out to be someone he knows. */
+const STARS = [[24, -4], [34, -4], [34, 4], [24, 4]] as const
+const JOINS = 0.6
 const think: Play = {
-  pose: t => ({ x: 1, right: Math.floor(t / JOINS) % 2 === 0 ? 2 : 1 }),
+  pose: t => ({ x: 1, right: Math.floor(t / JOINS) % 2 === 0 ? 3 : 2 }),
   draw: (c, { t }) => {
     const n = Math.floor((t % 5) / JOINS)
     STARS.forEach(([x, y], i) => {
-      const next = STARS[i + 1]
-      if (next !== undefined && i < n) c.line(x, y, next[0], next[1], GRAY)
+      const [toX, toY] = STARS[(i + 1) % STARS.length] ?? [x, y]
+      if (i < n) c.line(x, y, toX, toY, GRAY)
     })
-    for (const [x, y] of STARS) c.rect(x, y, 1, 1, GOLD)
+    if (n > 4) for (const x of [26, 32]) c.rect(x, 5, 1, 2, GRAY)
+    for (const [x, y] of [...STARS, [27, -1], [31, -1]] as const) c.rect(x, y, 1, Math.floor(t * 2 + x + y) % 4 === 0 ? 1 : 2, GOLD)
   },
 }
 
@@ -38,7 +39,8 @@ const readAct: Play = {
   draw: (c, { t }) => {
     c.line(27, 5, 25, 11, LINE)
     c.line(28, 5, 30, 11, LINE)
-    for (const dy of [0, 1]) c.line(23, 5 + dy, 31, 1 + dy, dy === 0 ? PALE : GRAY)
+    for (const dy of [0, 1, 2]) c.line(23, 4 + dy, 31, dy, dy === 2 ? GRAY : PALE)
+    c.rect(30, -1, 2, 4, GOLD)
     // What he looks at
     c.rect(34, -6, 2, 2, t % 1.6 < 1.3 ? GOLD : PAPER)
   },
@@ -110,11 +112,17 @@ const compact: Play = {
   },
 }
 
-const idle = rests(s => ({ x: Math.sin(s * 0.5) > 0 ? 1 : 0, left: 1, right: 1 }), (c, { t }) => {
+const idle = rests(s => ({ x: Math.sin(s * 0.5) > 0 ? 1 : 0, left: 1, right: 1 }), (c, { t, s }) => {
   if (t > ASLEEP) return
-  // A planet with a ring
-  c.disc(30, 2, 3, RIM)
-  c.rect(24, 2, 13, 1, PURPLE)
+  // A planet with a ring, and its moon, which goes behind it
+  const at = s * 0.9
+  const moon = (): void => c.rect(2 * Math.round((29 + 7 * Math.cos(at)) / 2), Math.round(-3 + 3 * Math.sin(at)), 2, 2, PALE)
+  if (Math.sin(at) < 0) moon()
+  c.disc(29, 0, 4, RIM)
+  c.rect(26, -2, 6, 1, SAND)
+  c.rect(27, 3, 5, 1, WOOD)
+  c.line(22, 2, 35, -1, PURPLE)
+  if (Math.sin(at) >= 0) moon()
 })
 
 /** Nothing but noise on the radio. */
@@ -133,7 +141,7 @@ const stuck: Play = {
 
 // ---- Space ----
 
-const ROCKET = ['....rr....', '...rrrr...', '..pppppp..', '..pppppp..', '..ppbbpp..', '..ppbbpp..', '..pppppp..', '..pppppp..', 'r.pppppp.r', 'rrpppppprr', 'rrpppppprr', 'rr..gg..rr']
+const ROCKET = ['....rr....', '....rr....', '...rrrr...', '...rrrr...', '..ppppLL..', '..ppppLL..', '..pggggL..', '..pgbbgL..', '..pgbbgL..', '..pggggL..', '..ppppLL..', 'r.ppppLL.r', 'rrrrrrrrrr', 'rrppppLLrr', 'rrppppLLrr', 'r...gg...r']
 
 export const space: World = {
   plays: { think: afloat(think), read: afloat(readAct), edit: afloat(edit), command: afloat(command), web: afloat(web), reply: afloat(reply), compact, done: afloat(cheers(0.9)), idle: afloat(idle), stuck: afloat(stuck) },
@@ -141,6 +149,7 @@ export const space: World = {
   ducks: 18,
   from: -6,
   hat: DOME,
+  skin: SUIT,
   // He drifts in on his cord
   arrives: afloat({
     lasts: 3,
@@ -158,7 +167,7 @@ export const space: World = {
     draw: (c, { t }) => [RED, BLUE, GOLD].forEach((color, i) => {
       const at = t * (2 + t * 0.4) + i * 2.1
       // Those at the back are behind him
-      if (Math.sin(at) > -0.3) c.rect(2 * Math.round((HIM + 5 + 12 * Math.cos(at)) / 2), Math.round(2 + 4 * Math.sin(at)), 2, 2, color)
+      if (Math.sin(at) > -0.3) c.rect(2 * Math.round((HIM + 5 + 13 * Math.cos(at)) / 2), Math.round(1 + 5 * Math.sin(at)), i === 2 ? 4 : 2, i === 2 ? 3 : 2, color)
     }),
   },
   bored: [
@@ -183,6 +192,20 @@ export const space: World = {
         if (t > 1.5 && t < 2.3) for (const [vx, vy] of [[14, -4], [18, 0], [15, 4]] as const) c.rect(22 + vx * (t - 1.5), 6 + vy * (t - 1.5), 1, 1, BLUE)
       },
     }),
+    // A shooting star. He catches it, has a look, and lets it go again.
+    {
+      lasts: 6.5,
+      pose: (t, s) => ({ x: t < 4.6 ? 1 : 0, up: 2 + 2 * Math.sin(s * 1.4) * (t > 2 ? 1 : 0) + track(t, [1, 0], [1.5, 6], [2.1, 0]), right: track(t, [0.8, 0], [1.4, 5], [2.4, 3], [4.4, 3], [4.7, 5], [5.2, 0]) }),
+      eyes: t => (t > 2.2 && t < 4.4 ? 'happy' : 'open'),
+      draw: (c, { t, him: { hand: [x, y] } }) => {
+        const p = t < 1.5 ? 1 - t / 1.5 : t > 4.6 ? (t - 4.6) / 0.9 : 0
+        if (p > 1) return
+        const [sx, sy] = [2 * Math.round((x + 2 + 16 * p) / 2), Math.round(y - 1 - 14 * p)]
+        if (p > 0) c.line(sx + (t < 2 ? 3 : 0), sy, sx + (t < 2 ? 8 : -5), sy + (t < 2 ? -4 : 5), RIM)
+        c.rect(sx, sy, 4, 2, GOLD)
+        c.rect(sx + 1, sy - 1, 2, 4, GOLD)
+      },
+    },
   ],
   // A satellite that sends its beeps
   leftOn: (c, s) => {
@@ -193,7 +216,7 @@ export const space: World = {
   prize: { rows: ['..yy..', 'yyyyyy', '.yyyy.', '.y..y.'], inks: INKS },
   // His rocket. Meteors come down when commands keep failing.
   behind: (c, { storm, s }) => {
-    c.sprite(-6, 0, ROCKET, INKS)
+    c.sprite(-6, -4, ROCKET, INKS)
     for (let i = 0; i < storm; i++) {
       const p = (s * 0.8 + i / 3) % 1
       const [x, y] = [34 - i * 13 - 12 * p, -22 + 34 * p]
