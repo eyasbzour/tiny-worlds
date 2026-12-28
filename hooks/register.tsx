@@ -226,7 +226,7 @@ export const register: Register = on => {
       return say(first === 'off' ? 'He is gone. Type /world on to get him back.' : 'He is back.')
     }
     const was = await chosen($)
-    if (words.length === 1 && first === 'list') return say(tell(was))
+    if (words.length === 1 && first === 'list') return say(was.order.length > 0 ? `${tell(was)} There are ${NAMES.join(', ')}.` : tell(was))
 
     if (words.length > 0) {
       const choice = choose(was, words)

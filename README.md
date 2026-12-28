@@ -29,7 +29,7 @@ In the desktop app, click **+** next to the message box in the Code tab, then **
 | `/world only ship farm` | Turns every other world off |
 | `/world off cave train` | Turns these off |
 | `/world on cave` | Turns it back on. `/world on all` turns on everything |
-| `/world list` | Shows what you have chosen |
+| `/world list` | Shows what you have chosen and names all the worlds |
 | `/world off` and `/world on` | Hides Clawd and brings him back |
 
 Your choice of worlds is saved and applies to new sessions too.

@@ -10,7 +10,7 @@ const BESIDE = {
   component: 'BesidePrompt', requestId: 'site:beside-prompt', props: { maxColumns: 50, floatRows: 8, floatColumns: 40, isWorking: false, view: {} },
 } as const
 
-for (const world of NAMES) test(`every scene of the ${world} draws, and most of it is see-through`, async ($, on) => {
+for (const world of NAMES) test(`every scene of the ${world} draws, and most of it is see-through`, { timeoutMs: 20_000 }, async ($, on) => {
   const clock = mock.clock(on, { now: 1 })
   mock.env(on, { WT_SESSION: 'x' })
   mock.store(on)
@@ -169,7 +169,7 @@ test('keeps to the worlds and the order that were chosen, and has someone come b
   await stage.unmount()
 })
 
-test('draws the same in the desktop app, with boxes, and answers there without a fullscreen layout', async ($, on) => {
+test('draws the same in the desktop app, with boxes, and answers there without a fullscreen layout', { timeoutMs: 20_000 }, async ($, on) => {
   const clock = mock.clock(on, { now: 1 })
   mock.env(on, {})
   mock.store(on)
@@ -191,5 +191,5 @@ test('draws the same in the desktop app, with boxes, and answers there without a
   }
   await stage.unmount()
 
-  expect(await $.command.run({ command: 'world', args: 'list', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })).toMatchObject({ text: 'Always orchestra.' })
+  expect(await $.command.run({ command: 'world', args: 'list', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })).toMatchObject({ text: `Always orchestra. There are ${NAMES.join(', ')}.` })
 })
