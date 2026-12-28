@@ -76,7 +76,7 @@ Each world has its own way of showing the same things. Editing is painting a pic
 - When commands keep failing, things start to go wrong around him.
 - When requests to Claude don't get through, he tries to fix the connection.
 - From 85% of your 5-hour limit he is worn out.
-- If you leave him alone for a while he gets bored and finds something to do, and later falls asleep. Then a stage hook yanks him out of the picture, and shoves him back in with your next message.
+- If you leave him alone for a while he gets bored and finds something to do, and later falls asleep. Once in a while a stage hook yanks him out in his sleep, and shoves him back in with your next message.
 
 ![Clawd on the ship, waving above a question from Claude](docs/asks.png)
 

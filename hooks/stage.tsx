@@ -32,6 +32,8 @@ const DOTS = 2
 const SURE = 6
 /** After how many seconds of rest the stage hook comes for him. He has been asleep for a moment by then. */
 const YANKED = ASLEEP + 10
+/** It only does so after one message in this many. After the others he sleeps on. */
+const RARELY = 5
 /** With fewer free rows than this he would lose his head, so then there is no picture. */
 const LEAST_ROWS = 3
 
@@ -69,7 +71,7 @@ const comes = (life: Life): void => {
 /** Whether there is any reason for him to be there. */
 const isWanted = ({ props, calls }: Life): boolean =>
   (props.act !== 'idle' && props.act !== 'done') || actOf(props) === 'stuck' || props.label !== undefined || (props.desk?.helpers.length ?? props.helpers) > 0 || props.desk?.shell === 'running' || (props.calls ?? 0) !== calls
-/** Once he has slept for a while the hook comes for him, and with the next work it brings him back. */
+/** Now and then, once he has slept for a while, the hook comes for him, and with the next work it brings him back. */
 const goes = (life: Life, isStill: boolean): void => {
   const { now, props, act, actAt, yankAt, crew } = life
   if (yankAt !== undefined) {
@@ -86,7 +88,7 @@ const goes = (life: Life, isStill: boolean): void => {
   }
   // Whoever asks for him wakes him
   if ((props.calls ?? 0) !== life.calls) Object.assign(life, { calls: props.calls ?? 0, ...(act === 'idle' && { actAt: now }) })
-  else if (!isStill && act === 'idle' && crew.length === 0 && !isWanted(life) && (now - actAt) / 1000 > YANKED) life.yankAt = now
+  else if (!isStill && act === 'idle' && crew.length === 0 && props.seed % RARELY === RARELY - 1 && !isWanted(life) && (now - actAt) / 1000 > YANKED) life.yankAt = now
 }
 
 /** Goes on to the act that Claude is in by now, once the one on show has had its time. */

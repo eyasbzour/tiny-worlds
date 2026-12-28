@@ -212,7 +212,7 @@ test('draws the same in the desktop app, with boxes, and answers there without a
   expect(await $.command.run({ command: 'world', args: 'list', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })).toMatchObject({ text: `${NAMES.join(', ')} (now).\nMixed at random, one per message.` })
 })
 
-test('is yanked out when he has slept for a while, and shoved back in when he is wanted', { timeoutMs: 40_000 }, async ($, on) => {
+test('mostly sleeps on, is rarely yanked out, and shoved back in when he is wanted', { timeoutMs: 40_000 }, async ($, on) => {
   mock.clock(on, { now: 1 })
   mock.env(on, {})
   mock.store(on)
@@ -225,15 +225,22 @@ test('is yanked out when he has slept for a while, and shoved back in when he is
   const rest = async (seconds: number): Promise<void> => {
     for (let k = 0; k < seconds / 5; k++) await stage.advance(5000)
   }
-  await rest(150)
+  const works = async (turnId: string): Promise<void> => {
+    await $.turn.start({ text: 'hi', turnId })
+    await $.turn.complete({ turnId, answer: '', reason: 'answer' } as never)
+  }
+  // After most messages he sleeps on
+  await rest(175)
   expect((await drawn()) > 5).toBe(true)
-  await rest(20)
+  for (const turnId of ['a', 'b', 'c', 'd']) await works(turnId)
+  await rest(180)
   expect(await drawn()).toBe(0)
   // Work brings him back, and so does asking for him
   await $.turn.start({ text: 'hi', turnId: 't' })
   await stage.advance(2000)
   expect((await drawn()) > 5).toBe(true)
   await $.turn.complete({ turnId: 't', answer: '', reason: 'answer' } as never)
+  for (const turnId of ['e', 'f', 'g', 'h']) await works(turnId)
   await rest(180)
   expect(await drawn()).toBe(0)
   await $.command.run({ command: 'world', args: 'on', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })
