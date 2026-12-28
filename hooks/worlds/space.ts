@@ -1,7 +1,7 @@
 import { astronaut, DOME } from '../clawd'
 import { BLUE, GOLD, GRAY, GREEN, LINE, MINT, PALE, PAPER, PURPLE, RED, RIM } from '../draw'
 
-import { ASLEEP, cheers, DECK, HIM, INKS, jumps, lines, pileAt, track, writing, zzz } from './play'
+import { ASLEEP, cheers, DECK, HIM, INKS, jumps, lines, pileAt, rests, track, writing } from './play'
 import type { Play, World } from './play'
 
 const CARROT = '#e08a3c', SCREEN = '#26332f'
@@ -110,16 +110,12 @@ const compact: Play = {
   },
 }
 
-const idle: Play = {
-  pose: (t, s) => (t > ASLEEP ? { squash: 2, left: -1, right: -1 } : { x: Math.sin(s * 0.5) > 0 ? 1 : 0, left: 1, right: 1 }),
-  eyes: t => (t > ASLEEP ? 'shut' : 'open'),
-  draw: (c, { t, s }) => {
-    if (t > ASLEEP) return zzz(c, s)
-    // A planet with a ring
-    c.disc(30, 2, 3, RIM)
-    c.rect(24, 2, 13, 1, PURPLE)
-  },
-}
+const idle = rests(s => ({ x: Math.sin(s * 0.5) > 0 ? 1 : 0, left: 1, right: 1 }), (c, { t }) => {
+  if (t > ASLEEP) return
+  // A planet with a ring
+  c.disc(30, 2, 3, RIM)
+  c.rect(24, 2, 13, 1, PURPLE)
+})
 
 /** Nothing but noise on the radio. */
 const stuck: Play = {

@@ -1,16 +1,16 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import type { World } from '../types'
+import { NAMES } from './choice'
 import { COLUMNS, FINE, ROWS } from './draw'
+import { APP_COLUMNS, APP_ROWS } from './tiles'
 import { tourOf } from './tour'
-import { WORLDS } from './worlds'
 
 const BESIDE = {
   plugin: 'tiny-worlds', surface: 'terminal', viewport: { columns: 120, rows: 40, isFullscreen: true },
   component: 'BesidePrompt', requestId: 'site:beside-prompt', props: { maxColumns: 50, floatRows: 8, floatColumns: 40, isWorking: false, view: {} },
 } as const
 
-for (const world of Object.keys(WORLDS) as World[]) test(`every scene of the ${world} draws, and most of it is see-through`, async ($, on) => {
+for (const world of NAMES) test(`every scene of the ${world} draws, and most of it is see-through`, async ($, on) => {
   const clock = mock.clock(on, { now: 1 })
   mock.env(on, { WT_SESSION: 'x' })
   mock.store(on)
@@ -168,4 +168,29 @@ test('keeps to the worlds and the order that were chosen, and has someone come b
   expect(gaps.every(gap => gap >= 4 && gap <= 15)).toBe(true)
   expect(new Set(gaps).size > 2).toBe(true)
   await stage.unmount()
+})
+
+test('draws the same in the desktop app, with boxes, and answers there without a fullscreen layout', async ($, on) => {
+  const clock = mock.clock(on, { now: 1 })
+  mock.env(on, {})
+  mock.store(on)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100, percent: 40 }, rateLimits: [] } }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const stage = await $.ui.mount({ ...BESIDE, surface: 'desktop', props: { ...BESIDE.props, maxColumns: 12, floatRows: 14, floatColumns: 90 } })
+  await stage.resize({ columns: Math.ceil(APP_COLUMNS), rows: APP_ROWS, in: 'stage' })
+  for (const world of NAMES) {
+    const { text } = (await $.command.run({ command: 'world', args: world, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })) as { text: string }
+    expect(text).toMatch(/He stays in this world/)
+    const [first] = tourOf(world)
+    await clock.advance(first?.ms ?? 0)
+    for (let k = 0; k < 6; k++) await stage.advance(300)
+    const boxes = (await stage.findAll({ type: 'Box', in: 'stage' })).filter(({ props }) => props.backgroundColor !== undefined).map(({ props }) => props as { left: number; top: number; width: number; height: number })
+    expect(boxes.length > 10 && boxes.length < 200 ? 'fine' : `${world}: ${boxes.length}`).toBe('fine')
+    expect(boxes.every(({ left, top, width, height }) => left >= 0 && top >= 0 && left + width <= APP_COLUMNS + 0.01 && top + height <= APP_ROWS + 0.01)).toBe(true)
+  }
+  await stage.unmount()
+
+  expect(await $.command.run({ command: 'world', args: 'list', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })).toMatchObject({ text: 'Always orchestra.' })
 })

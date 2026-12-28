@@ -1,7 +1,7 @@
 import { cook, TOQUE } from '../clawd'
 import { BROWN, GOLD, GRAY, GREEN, INK, LINE, PALE, PAPER, RED, RIM, SAND, WOOD } from '../draw'
 import type { Canvas } from '../draw'
-import { ASLEEP, cheers, DECK, ease, HIM, INKS, jumps, lines, pileAt, puffs, track, writing, zzz } from './play'
+import { ASLEEP, cheers, DECK, ease, HIM, INKS, jumps, lines, pileAt, puffs, rests, track, writing } from './play'
 import type { Play, World } from './play'
 
 const CARROT = '#e08a3c'
@@ -121,16 +121,12 @@ const compact: Play = {
   },
 }
 
-const idle: Play = {
-  pose: (t, s) => (t > ASLEEP ? { squash: 2, left: -1, right: -1 } : { x: 1, right: 1 + 0.6 * Math.sin(s * 2.4) }),
-  eyes: t => (t > ASLEEP ? 'shut' : 'open'),
-  draw: (c, { t, s, him: { hand: [x, y] } }) => {
-    pot(c)
-    puffs(c, s * 0.7, [32, 2], 8)
-    if (t > ASLEEP) return zzz(c, s)
-    c.line(x + 2, y - 1, 29 + 2 * Math.round(1.4 * Math.sin(s * 2.4)), 4, RIM)
-  },
-}
+const idle = rests(s => ({ x: 1, right: 1 + 0.6 * Math.sin(s * 2.4) }), (c, { t, s, him: { hand: [x, y] } }) => {
+  pot(c)
+  puffs(c, s * 0.7, [32, 2], 8)
+  if (t > ASLEEP) return
+  c.line(x + 2, y - 1, 29 + 2 * Math.round(1.4 * Math.sin(s * 2.4)), 4, RIM)
+})
 
 /** The stove clicks, and that is all it does. */
 const stuck: Play = {

@@ -1,7 +1,7 @@
 import { drummer, TOP_HAT } from '../clawd'
 import { BLUE, BROWN, DARK, GOLD, GRAY, INK, LINE, PALE, PAPER, RED, RIM, WOOD } from '../draw'
 import type { Canvas } from '../draw'
-import { ASLEEP, cheers, DECK, HIM, INKS, jumps, pileAt, track, zzz } from './play'
+import { ASLEEP, cheers, DECK, HIM, INKS, jumps, pileAt, rests, track } from './play'
 import type { Play, World } from './play'
 
 const NOTE = ['.nn.', '.n.n', '.n..', 'nn..', 'nn..']
@@ -119,19 +119,15 @@ const compact: Play = {
 
 /** A triangle. Ting. */
 const TING = 2.2
-const idle: Play = {
-  pose: (t, s) => (t > ASLEEP ? { squash: 2, left: -1, right: -1 } : { x: 1, right: s % TING < 0.15 ? 2 : 1 }),
-  eyes: t => (t > ASLEEP ? 'shut' : 'open'),
-  draw: (c, { t, s, him: { hand: [x, y] } }) => {
-    if (t > ASLEEP) return zzz(c, s)
-    c.rect(28, -2, 1, 3, LINE)
-    c.line(28, 1, 25, 7, PALE)
-    c.line(28, 1, 32, 7, PALE)
-    c.rect(25, 7, 7, 1, PALE)
-    c.rect(x + 2, y, 3, 1, RIM)
-    if (s % TING < 0.5) for (const [dx, dy] of [[-5, -1], [6, -1], [0, 7]] as const) c.rect(28 + dx * (1 + (s % TING)), 4 + dy * (1 + (s % TING)), 1, 1, GOLD)
-  },
-}
+const idle = rests(s => ({ x: 1, right: s % TING < 0.15 ? 2 : 1 }), (c, { t, s, him: { hand: [x, y] } }) => {
+  if (t > ASLEEP) return
+  c.rect(28, -2, 1, 3, LINE)
+  c.line(28, 1, 25, 7, PALE)
+  c.line(28, 1, 32, 7, PALE)
+  c.rect(25, 7, 7, 1, PALE)
+  c.rect(x + 2, y, 3, 1, RIM)
+  if (s % TING < 0.5) for (const [dx, dy] of [[-5, -1], [6, -1], [0, 7]] as const) c.rect(28 + dx * (1 + (s % TING)), 4 + dy * (1 + (s % TING)), 1, 1, GOLD)
+})
 
 /** Is this thing on? */
 const stuck: Play = {

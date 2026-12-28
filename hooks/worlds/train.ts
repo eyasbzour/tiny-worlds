@@ -1,7 +1,7 @@
 import { CAP, passenger } from '../clawd'
 import { BLUE, DARK, GOLD, GRAY, GREEN, INK, LINE, PALE, PAPER, RED, RIM, WOOD } from '../draw'
 import type { Canvas } from '../draw'
-import { ASLEEP, cheers, DECK, HIM, INKS, jumps, pileAt, puffs, track, WATER, zzz } from './play'
+import { ASLEEP, cheers, DECK, HIM, INKS, jumps, pileAt, puffs, rests, track, WATER } from './play'
 import type { Moment, Play, World } from './play'
 
 /** The top of the chimney. */
@@ -128,16 +128,12 @@ const compact: Play = {
 }
 
 /** Tea. */
-const idle: Play = {
-  pose: (t, s) => (t > ASLEEP ? { squash: 2, left: -1, right: -1 } : { x: 1, right: s % 6 > 4 && s % 6 < 5.2 ? 2 : 0 }),
-  eyes: (t: number) => (t > ASLEEP ? 'shut' : 'open'),
-  draw: (c, { t, s, him: { hand: [x, y] } }) => {
-    if (t > ASLEEP) return zzz(c, s)
-    c.rect(x + 2, y - 2, 4, 3, PAPER)
-    c.rect(x + 6, y - 1, 1, 1, PAPER)
-    puffs(c, s * 0.7, [x + 4, y - 5], 6)
-  },
-}
+const idle = rests(s => ({ x: 1, right: s % 6 > 4 && s % 6 < 5.2 ? 2 : 0 }), (c, { t, s, him: { hand: [x, y] } }) => {
+  if (t > ASLEEP) return
+  c.rect(x + 2, y - 2, 4, 3, PAPER)
+  c.rect(x + 6, y - 1, 1, 1, PAPER)
+  puffs(c, s * 0.7, [x + 4, y - 5], 6)
+})
 
 /** The signal is red, and it stays red. */
 const stuck: Play = {

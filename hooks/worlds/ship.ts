@@ -1,7 +1,7 @@
 import { RING, swimmer } from '../clawd'
 import { BLUE, COLUMNS, DARK, GOLD, GRAY, GREEN, INK, LINE, PALE, PAPER, RED, RIM, SAND, WOOD } from '../draw'
 import type { Canvas } from '../draw'
-import { ASLEEP, bubble, cheers, DECK, HIM, INKS, jumps, lines, pileAt, track, visit, WATER, writing, zzz } from './play'
+import { bubble, cheers, DECK, HIM, INKS, jumps, lines, pileAt, rests, track, visit, WATER, writing } from './play'
 import type { Bit, Play, World } from './play'
 
 /** Darker than any paper or hat, so that the sail stays behind him. */
@@ -123,11 +123,7 @@ const compact: Play = {
   },
 }
 
-const idle: Play = {
-  pose: (t, s) => (t > ASLEEP ? { squash: 2, left: -1, right: -1 } : { x: Math.sin(s * 0.5) > 0.8 ? 1 : Math.sin(s * 0.5) < -0.8 ? -1 : 0 }),
-  eyes: t => (t > ASLEEP ? 'shut' : 'open'),
-  draw: (c, { t, s }) => t > ASLEEP && zzz(c, s),
-}
+const idle = rests(s => ({ x: Math.sin(s * 0.5) > 0.8 ? 1 : Math.sin(s * 0.5) < -0.8 ? -1 : 0 }))
 
 /** Fog, and his horn in it. */
 const HORN = ['.....yy', 'wyyyyyy', 'wyyyyyy', '.....yy']

@@ -1,7 +1,7 @@
 import { FEDORA, sleuth } from '../clawd'
 import { BLUE, BROWN, DARK, GOLD, GRAY, INK, LINE, PALE, PAPER, RED, RIM, SAND, WOOD } from '../draw'
 
-import { ASLEEP, cheers, DECK, HIM, INKS, jumps, lines, pileAt, track, zzz } from './play'
+import { ASLEEP, cheers, DECK, HIM, INKS, jumps, lines, pileAt, rests, track } from './play'
 import type { Play, World } from './play'
 
 // ---- What he does ----
@@ -116,19 +116,15 @@ const compact: Play = {
 
 const BUBBLES = { small: ['....', '.LL.', '.LL.'], big: ['.LL.', 'L..L', 'L..L', '.LL.'] } as const
 /** He only blows bubbles with it. */
-const idle: Play = {
-  pose: (t, s) => (t > ASLEEP ? { squash: 2, left: -1, right: -1 } : { x: Math.sin(s * 0.5) > 0 ? 1 : 0 }),
-  eyes: t => (t > ASLEEP ? 'shut' : 'open'),
-  draw: (c, { t, s }) => {
-    if (t > ASLEEP) return zzz(c, s)
-    c.rect(20, 7, 4, 1, BROWN)
-    c.rect(24, 5, 3, 3, BROWN)
-    for (let i = 0; i < 2; i++) {
-      const p = (s * 0.3 + i / 2) % 1
-      if (p < 0.9) c.sprite(24 + 2 * Math.round(Math.sin(p * 7 + i * 2)), Math.round(1 - 18 * p), p < 0.2 ? BUBBLES.small : BUBBLES.big, INKS)
-    }
-  },
-}
+const idle = rests(s => ({ x: Math.sin(s * 0.5) > 0 ? 1 : 0 }), (c, { t, s }) => {
+  if (t > ASLEEP) return
+  c.rect(20, 7, 4, 1, BROWN)
+  c.rect(24, 5, 3, 3, BROWN)
+  for (let i = 0; i < 2; i++) {
+    const p = (s * 0.3 + i / 2) % 1
+    if (p < 0.9) c.sprite(24 + 2 * Math.round(Math.sin(p * 7 + i * 2)), Math.round(1 - 18 * p), p < 0.2 ? BUBBLES.small : BUBBLES.big, INKS)
+  }
+})
 
 /** Someone has cut the line. */
 const stuck: Play = {

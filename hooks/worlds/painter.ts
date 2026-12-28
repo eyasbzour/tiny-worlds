@@ -1,7 +1,7 @@
 import { BERET, sketcher } from '../clawd'
 import { BLUE, CLAY, DARK, GOLD, GRAY, INK, LINE, NAVY, PALE, PAPER, RED, RIM, STONE, WOOD } from '../draw'
 import type { Canvas } from '../draw'
-import { ASLEEP, cheers, DECK, HIM, INKS, juggles, jumps, lines, pileAt, track, writing, zzz } from './play'
+import { ASLEEP, cheers, DECK, HIM, INKS, juggles, jumps, lines, pileAt, rests, track, writing } from './play'
 import type { Bit, Play, World } from './play'
 
 // ---- The easel, and what is on it ----
@@ -126,15 +126,11 @@ const compact: Play = {
     c.rect(HIM + 14, DECK - 2, 2 + (4 - Math.min(4, high)) * 4, 2, RED)
   },
 }
-const idle: Play = {
-  pose: (t, s) => (t > ASLEEP ? { squash: 2, left: -1, right: -1 } : { x: Math.sin(s * 0.5) > -0.5 ? 1 : 0 }),
-  eyes: t => (t > ASLEEP ? 'shut' : 'open'),
-  draw: (c, { t, s, seed }) => {
-    if (t > ASLEEP) return zzz(c, s)
-    easel(c)
-    paint(c, seed, STROKES)
-  },
-}
+const idle = rests(s => ({ x: Math.sin(s * 0.5) > -0.5 ? 1 : 0 }), (c, { t, seed }) => {
+  if (t > ASLEEP) return
+  easel(c)
+  paint(c, seed, STROKES)
+})
 
 /** His paint has dried up. He shakes the pot, and nothing comes. */
 const stuck: Play = {

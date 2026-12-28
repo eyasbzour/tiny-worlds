@@ -5,6 +5,7 @@ import type { Act, Choice, Scene } from '../types'
 import { choiceOf, choose, NAMES, tell, worldFor } from './choice'
 import { compacted, deskFor, ends, gets, getsUp, helpersNow, joins, leaves, leavesRunning, missed, resume, sitsDown, stillRuns, waits, writes } from './crew'
 import { COLUMNS, ROWS } from './draw'
+import { APP_COLUMNS, APP_ROWS } from './tiles'
 import { START, tourOf } from './tour'
 import type { Stop } from './tour'
 
@@ -30,10 +31,12 @@ const KINDS: readonly (readonly [RegExp, Act])[] = [
   [/^(Agent|Task|Workflow)$|SendMessage$|send_message/, 'reply'],
   [/^(Read|Grep|Glob|LSP|Skill|ToolSearch)$|read|search|list|get/i, 'read'],
 ]
-export const actFor = (tool: string): Act | undefined => (QUIET.test(tool) ? undefined : KINDS.find(([pattern]) => pattern.test(tool))?.[1] ?? 'command')
+const actFor = (tool: string): Act | undefined => (QUIET.test(tool) ? undefined : KINDS.find(([pattern]) => pattern.test(tool))?.[1] ?? 'command')
 
 let act: Act = 'idle'
 let tours = 0
+/** Whether the session runs in a terminal. The desktop app has no layouts to choose from. */
+let isInTerminal = true
 
 // Nothing waits for the picture, and nothing here may ever get in Claude's way.
 const change = ($: EngineInterface, what: Partial<Scene>): void => {
@@ -88,6 +91,7 @@ const play = ($: EngineInterface, mine: number, stops: readonly Stop[], i = 0): 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'world', description: `Choose the tiny worlds. /world ship stays there, /world order ship farm goes through them, /world random mixes them, /world only, off or on with names says which may come, /world list shows the choice, /world off and on hides and shows him. There are ${NAMES.join(', ')}.`, argumentHint: '[name | order | random | only | off | on | list]', immediate: true }).catch(() => undefined)
+    isInTerminal = e.surface === 'terminal'
     // A reload may come in the middle of anything, so he starts at rest.
     const choice = await chosen($)
     resume((await read($, scene)).desk)
@@ -214,7 +218,7 @@ export const register: Register = on => {
 
   on('command.run', { command: 'world' }, async ($, e) => {
     const say = (text: string): { text: string; isTextDisplayOnly: true } => ({ text, isTextDisplayOnly: true })
-    if (!e.presentation.isFullscreen) return say('The tiny worlds need the fullscreen layout: type /tui fullscreen.')
+    if (isInTerminal && !e.presentation.isFullscreen) return say('The tiny worlds need the fullscreen layout: type /tui fullscreen.')
     const words = e.args.toLowerCase().split(/[\s,]+/).filter(word => word !== '')
     const [first] = words
     if (words.length === 1 && (first === 'off' || first === 'on')) {
@@ -251,12 +255,16 @@ export const register: Register = on => {
   })
 
   // It floats over the end of the chat, and the chat shows wherever nothing is drawn. So it takes no room and hides nothing but what is right behind it.
-  on('ui.render', { component: 'BesidePrompt', surface: 'terminal' }, async ($, e, next) => {
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    if (e.surface !== 'terminal' && e.surface !== 'desktop') return next(e)
+    const isApp = e.surface === 'desktop'
     const { floatRows, floatColumns } = e.props
-    if (floatColumns < COLUMNS + FROM_RIGHT || (await read($, isHidden))) return next(e)
-    const rows = Math.min(ROWS, floatRows + LOWEST)
+    // In a terminal he stands in the message box's own line, and in the app on its edge
+    const [width, height, below] = isApp ? [APP_COLUMNS, APP_ROWS, 0] : [COLUMNS, Math.min(ROWS, floatRows + LOWEST), LOWEST]
+    if (floatColumns < width + FROM_RIGHT || (await read($, isHidden))) return next(e)
     const props = {
       ...((await read($, tour)) ?? (await read($, scene))),
+      isApp,
       // Only Windows Terminal is known to come with a font that has the finer blocks.
       isFine: (await $.env.get('WT_SESSION').catch(() => undefined)) !== undefined,
     }
@@ -264,8 +272,8 @@ export const register: Register = on => {
 
     return (
       <Box width={0} height={0}>
-        <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={-LOWEST} width={COLUMNS} height={rows}>
-          <Client key="stage" module="./stage.tsx" width={COLUMNS} height={rows} props={props} />
+        <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={-below} width={width} height={height}>
+          <Client key="stage" module="./stage.tsx" width={width} height={height} props={props} />
         </Box>
       </Box>
     )

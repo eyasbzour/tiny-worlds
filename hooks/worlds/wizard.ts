@@ -1,7 +1,7 @@
 import { apprentice, FROG, POINTED } from '../clawd'
 import { BLUE, GOLD, GRAY, GREEN, INK, LINE, MINT, PALE, PAPER, PURPLE, RED, SAND, STONE, WOOD } from '../draw'
 import type { Canvas } from '../draw'
-import { ASLEEP, cheers, DECK, HIM, INKS, jumps, lines, pileAt, puffs, track, visit, zzz } from './play'
+import { ASLEEP, cheers, DECK, HIM, INKS, jumps, lines, pileAt, puffs, rests, track, visit } from './play'
 import type { Play, World } from './play'
 
 /** A few sparks around a spot, which fly apart. */
@@ -133,17 +133,13 @@ const compact: Play = {
 }
 
 /** The broom sweeps by itself. */
-const idle: Play = {
-  pose: (t, s) => (t > ASLEEP ? { squash: 2, left: -1, right: -1 } : { x: Math.sin(s * 0.8) > 0 ? 1 : 0, right: 1 + Math.sin(s * 1.6) }),
-  eyes: t => (t > ASLEEP ? 'shut' : 'open'),
-  draw: (c, { t, s }) => {
-    if (t > ASLEEP) return zzz(c, s)
-    const x = 28 + 2 * Math.round(2 * Math.sin(s * 1.6))
-    c.line(x + Math.round(Math.cos(s * 1.6)), -2, x, 7, WOOD)
-    c.rect(x - 1, 7, 4, 2, RED)
-    c.rect(x - 2, 9, 6, 3, GOLD)
-  },
-}
+const idle = rests(s => ({ x: Math.sin(s * 0.8) > 0 ? 1 : 0, right: 1 + Math.sin(s * 1.6) }), (c, { t, s }) => {
+  if (t > ASLEEP) return
+  const x = 28 + 2 * Math.round(2 * Math.sin(s * 1.6))
+  c.line(x + Math.round(Math.cos(s * 1.6)), -2, x, 7, WOOD)
+  c.rect(x - 1, 7, 4, 2, RED)
+  c.rect(x - 2, 9, 6, 3, GOLD)
+})
 
 /** There is no magic left in his wand. */
 const stuck: Play = {

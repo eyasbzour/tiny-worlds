@@ -8,13 +8,13 @@ It uses no tokens. The mod only draws, and sends nothing to Claude or to any ser
 
 ## Install
 
-You need Claude Code in a terminal, in the fullscreen layout (`/tui fullscreen`). In Claude Code, type:
+In a terminal, type this in Claude Code, then answer `y` to add the marketplace and pick a scope. He needs the fullscreen layout (`/tui fullscreen`).
 
 ```
 /plugin install tiny-worlds --marketplace eyasbzour/tiny-worlds
 ```
 
-Answer `y` to add the marketplace, then pick a scope.
+In the desktop app, click **+** next to the message box in the Code tab, then **Plugins**, then **Add marketplace**. Enter `eyasbzour/tiny-worlds` and choose **Add plugin**.
 
 ## Choose your worlds
 
@@ -56,6 +56,16 @@ Each world has its own way of showing the same things. Editing is painting a pic
 
 ![The surprise visitor of each world](docs/surprises.gif)
 
+## Where he shows up
+
+| Where | Is he there? |
+|---|---|
+| Terminal, fullscreen layout | Yes |
+| Desktop app, Code tab | Yes, in sessions on your own computer |
+| Chat on claude.ai or in the app, Cowork, phones, the VS Code panel | No. Mods can't draw him there |
+
+![How he looks in the app, on dark and on light](docs/app.png)
+
 ## What he reacts to
 
 - Thinking, reading, editing, running a command, browsing the web, writing a reply and compacting each have a scene.
@@ -70,8 +80,8 @@ He stands on top of notices and queued messages. If there is no room for him, he
 ## Good to know
 
 - I have only used it in Windows Terminal on Windows 11, with Claude Code 2.1.358. In other terminals it draws with coarser blocks, because their fonts may lack the fine ones.
-- The Claude desktop app doesn't show him.
-- Thin lines across Clawd come from the font size. A character is often an odd number of pixels high, so the edges between rows get blended. Zooming in or out a step can change that.
+- The desktop app is new in 0.9.0. So far I have only tested the drawing with Claude Code's own test tools, so please open an issue if something looks off.
+- Thin lines across Clawd in a terminal come from the font size. A character is often an odd number of pixels high, so the edges between rows get blended. Zooming in or out a step can change that.
 - The subagent scenes have been tested with simulated subagents, not yet with real ones.
 
 ## Working on it

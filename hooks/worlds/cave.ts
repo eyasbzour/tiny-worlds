@@ -1,7 +1,7 @@
 import { digger, HELMET } from '../clawd'
 import { BLUE, DARK, GOLD, GRAY, GREEN, INK, LINE, PALE, PAPER, PURPLE, RED, RIM, SAND, STONE, WOOD } from '../draw'
 import type { Canvas } from '../draw'
-import { ASLEEP, cheers, DECK, HIM, INKS, jumps, lines, pileAt, track, visit, writing, zzz } from './play'
+import { cheers, DECK, HIM, INKS, jumps, lines, pileAt, rests, track, visit, writing } from './play'
 import type { Bit, Play, World } from './play'
 
 const LIGHT = '#a39b92', SHADE = '#57514c'
@@ -118,14 +118,7 @@ const fire = (c: Canvas, s: number): void => {
   c.rect(24 + 2 * (n % 2), 4 + (n % 3), 2, 4, RED)
   c.rect(22, 10, 8, 2, WOOD)
 }
-const idle: Play = {
-  pose: (t, s) => (t > ASLEEP ? { squash: 2, left: -1, right: -1 } : { x: Math.sin(s * 0.5) > 0 ? 1 : 0 }),
-  eyes: t => (t > ASLEEP ? 'shut' : 'open'),
-  draw: (c, { t, s }) => {
-    fire(c, s)
-    if (t > ASLEEP) zzz(c, s)
-  },
-}
+const idle = rests(s => ({ x: Math.sin(s * 0.5) > 0 ? 1 : 0 }), (c, { s }) => fire(c, s))
 
 /** His lantern has gone out, and so does every match. */
 const stuck: Play = {

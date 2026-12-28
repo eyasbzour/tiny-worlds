@@ -1,7 +1,7 @@
 import { gardener, STRAW } from '../clawd'
 import { BLUE, BROWN, DARK, GOLD, GRAY, GREEN, LINE, MINT, PALE, RED, RIM, STONE, WOOD } from '../draw'
 import type { Canvas } from '../draw'
-import { ASLEEP, cheers, DECK, ease, HIM, INKS, juggles, jumps, lines, pileAt, puffs, track, visit, writing, zzz } from './play'
+import { cheers, DECK, ease, HIM, INKS, juggles, jumps, lines, pileAt, puffs, rests, track, visit, writing } from './play'
 import type { Play, World } from './play'
 
 const CARROT = '#e08a3c'
@@ -117,15 +117,10 @@ const compact: Play = {
 
 /** A hen that walks up and down, and pecks. */
 const HEN = ['....rr..', '....ppyy', 'pp..pp..', 'pppppp..', 'pppppp..', '..y.y...'], PECKS = ['........', '........', 'pp......', 'ppppppr.', 'pppppppp', '..y.y.y.']
-const idle: Play = {
-  pose: (t, s) => (t > ASLEEP ? { squash: 2, left: -1, right: -1 } : { x: Math.sin(s * 0.5) > -0.2 ? 1 : 0 }),
-  eyes: t => (t > ASLEEP ? 'shut' : 'open'),
-  draw: (c, { t, s }) => {
-    const p = s % 8
-    c.sprite(2 * Math.round(track(p, [0, 24], [2, 28], [5, 28], [7, 24]) / 2), 6, (p > 2.4 && p < 4.6 && Math.floor(p * 4) % 2 === 0) ? PECKS : HEN, MORE)
-    if (t > ASLEEP) zzz(c, s)
-  },
-}
+const idle = rests(s => ({ x: Math.sin(s * 0.5) > -0.2 ? 1 : 0 }), (c, { s }) => {
+  const p = s % 8
+  c.sprite(2 * Math.round(track(p, [0, 24], [2, 28], [5, 28], [7, 24]) / 2), 6, (p > 2.4 && p < 4.6 && Math.floor(p * 4) % 2 === 0) ? PECKS : HEN, MORE)
+})
 
 /** No rain, and not a drop left in his can. */
 const CAN = ['.gggg...', 'ggggggll', 'gggggg..', 'gggggg..']

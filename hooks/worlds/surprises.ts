@@ -6,7 +6,7 @@ import { INKS, track } from './play'
 // Now and then someone comes by whom nobody expected. They stay behind him and to the left, where the helpers would be.
 
 /** `y` is 0 on the message box's line here, and what is above it is below 0. */
-export type Surprise = { lasts: number; draw: (c: Canvas, t: number) => void }
+type Surprise = { lasts: number; draw: (c: Canvas, t: number) => void }
 
 type Rows = readonly string[]
 const mirrored = (rows: Rows): Rows => rows.map(row => [...row].reverse().join(''))

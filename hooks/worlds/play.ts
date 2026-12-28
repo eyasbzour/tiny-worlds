@@ -64,7 +64,7 @@ export type Play = {
 }
 export const INKS: Readonly<Record<string, string>> = { w: WOOD, g: GRAY, l: LINE, L: PALE, y: GOLD, r: RED, b: BLUE, G: GREEN, p: PAPER, k: INK, P: PURPLE, N: NAVY, S: SAND, B: BROWN, D: DARK, m: MINT, s: STONE }
 
-export const zzz = (c: Canvas, s: number): void => {
+const zzz = (c: Canvas, s: number): void => {
   const n = Math.floor(s * 0.8) % 4
   for (let i = 0; i < n; i++) c.letter(24 + i * 4, 5 - i * 4, 'z', LINE)
 }
@@ -81,6 +81,15 @@ export const pileAt = (t: number): number => {
 
   return Math.round(track(p, [0.3, before], [0.45, under], [0.68, under], [0.76, after]))
 }
+/** Taking it easy, with `awake` for how he stands, until he falls asleep on the spot. What `draw` adds stays there unless it looks at the time itself. */
+export const rests = (awake: (s: number) => Partial<Pose>, draw?: Play['draw']): Play => ({
+  pose: (t, s) => (t > ASLEEP ? { squash: 2, left: -1, right: -1 } : awake(s)),
+  eyes: t => (t > ASLEEP ? 'shut' : 'open'),
+  draw: (c, its) => {
+    if (its.t > ASLEEP) zzz(c, its.s)
+    draw?.(c, its)
+  },
+})
 export const jumps = (t: number): Partial<Pose> => {
   const { up, squash } = hop(t % PRESS, 0.28, 0.42, 3)
   return { up: up + pileAt(t), squash }

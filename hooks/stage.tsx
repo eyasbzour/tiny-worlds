@@ -4,12 +4,17 @@ import type { Act, Scene, World } from '../types'
 import { FRAME_MS } from './busy/motion'
 import { Canvas, cells, COLUMNS, LEFT, LINE, ROWS } from './draw'
 import type { Run } from './draw'
+import { APP_COLUMNS, APP_ROWS, asInTerminal, tilesOf } from './tiles'
+import type { Tiles } from './tiles'
 import { WORLDS } from './worlds'
 import { SURPRISES } from './worlds/surprises'
 import { FLIES, perform, ROOM, STAYS } from './worlds/play'
 import type { Helper } from './worlds/play'
 
-type Props = Scene & { isFine: boolean }
+/** `isFine` is whether the terminal's font has the finer blocks, and `isApp` whether this is the desktop app and no terminal at all. */
+type Props = Scene & { isFine: boolean; isApp?: boolean }
+/** Rows of characters for a terminal, or boxes for the app. */
+type Picture = Run[][] | Tiles
 /** How long he is pleased with a finished response, in seconds, before he rests. */
 const PLEASED = 5
 /** How long each act stays at least, in seconds, so that quick steps don't make him flicker. */
@@ -39,6 +44,9 @@ let life: Life | undefined
 const started = new WeakSet<object>()
 
 const towards = (from: number, to: number, step: number): number => from + Math.max(-step, Math.min(step, to - from))
+
+/** How many rows of characters the picture has. For the app it is made as for a terminal with room for all of it. */
+const rowsOf = ({ isApp }: Props, rows: number): number => (isApp === true ? ROWS : rows)
 
 /** What he is to act out. Without a connection, nothing else matters. */
 const actOf = ({ act, desk }: Props): Act => (desk?.act === 'stuck' ? 'stuck' : act)
@@ -87,6 +95,8 @@ const crewAfter = (crew: readonly Helper[], { desk, helpers }: Props): Helper[] 
 
 /** How many free rows he needs for himself, his hat and a thought. */
 const ENOUGH = 6
+/** How much of a row something may stick into without being in the way. The app measures in parts of one. */
+const SLIVER = 0.25
 /** Where he can stand: `rise` rows above the message box's line, with so many free rows above that. */
 type Place = { rise: number; free: number }
 /**
@@ -98,7 +108,7 @@ const placeOver = (beneath: readonly Beneath[], rows: number, { crew, land, worl
   const places = Math.max(0, ...crew.map(({ place }) => place + 1))
   const from = (LEFT + its.from) / 2 - Math.max(places * ('apart' in its ? its.apart : 6), land > 0 ? ROOM / 2 : 0)
   const taken = new Set<number>()
-  for (const { kind, x, y, columns, rows: high } of beneath) if (kind === 'interface' && x + columns > from) for (let row = Math.floor(y); row < y + high; row++) taken.add(row)
+  for (const { kind, x, y, columns, rows: high } of beneath) if (kind === 'interface' && x + columns > from) for (let row = Math.floor(y + SLIVER); row < y + high - SLIVER; row++) taken.add(row)
   const last = rows - 1
   let best: Place = { rise: 0, free: 0 }
   for (let row = last; row > 0 && best.free < ENOUGH; row--) {
@@ -120,7 +130,7 @@ const surpriseAt = ({ seed, visitAt, show, label }: Props, world: World, crew: n
   return t >= 0 && t < SURPRISES[world].lasts ? t : undefined
 }
 
-const paint = ({ now, props, act, was, actAt, ducksAt, hasDucked, crew, cameAt, toldAt, lift, place: { rise, free }, world, sunk, land }: Life, rows: number, isStill: boolean): Run[][] => {
+const paint = ({ now, props, act, was, actAt, ducksAt, hasDucked, crew, cameAt, toldAt, lift, place: { rise, free }, world, sunk, land }: Life, rows: number, isStill: boolean): Picture => {
   const canvas = new Canvas()
   if (free >= LEAST_ROWS) {
     const age = (now - actAt) / 1000
@@ -136,16 +146,16 @@ const paint = ({ now, props, act, was, actAt, ducksAt, hasDucked, crew, cameAt, 
     canvas.keep(ROWS - 1 - rise - free)
   }
 
-  return cells(canvas, props.isFine, rows)
+  return props.isApp === true ? tilesOf(canvas) : cells(canvas, props.isFine, rows)
 }
 
-const Stage: ClientModule<Props, Run[][]> = (given, surface) => {
+const Stage: ClientModule<Props, Picture> = (given, surface) => {
   // While the mod is being updated, this may still hear from the version before, which knew other worlds or none. If it fails even once, it is gone for the session.
   const props = { ...given, world: Object.hasOwn(WORLDS, given.world) ? given.world : 'ship' }
   const { Box, Text } = surface.elements
   // One that turns up after the end of a response has missed it
   const act = props.act === 'done' && props.label === undefined ? 'idle' : actOf(props)
-  life ??= { now: 0, props, act, was: act, actAt: 0, hasDucked: false, crew: [], cameAt: 0, toldAt: 0, lift: 0, place: { rise: 0, free: surface.rows - 1 }, world: props.world, sunk: 0, land: 0 }
+  life ??= { now: 0, props, act, was: act, actAt: 0, hasDucked: false, crew: [], cameAt: 0, toldAt: 0, lift: 0, place: { rise: 0, free: rowsOf(props, surface.rows) - 1 }, world: props.world, sunk: 0, land: 0 }
   // A new message is a new trip, also when the last one ended the way this one starts
   if (props.seed !== life.props.seed && life.act === 'done') Object.assign(life, { act: 'idle', actAt: life.now - LEAST * 1000 })
   // In the tour, something that only comes now and then starts right away
@@ -163,7 +173,8 @@ const Stage: ClientModule<Props, Run[][]> = (given, surface) => {
     let [drawn, unlike] = ['', 0]
     surface.every(FRAME_MS, () => {
       its.now += FRAME_MS
-      const place = placeOver(surface.beneath, surface.rows, its)
+      const rows = rowsOf(its.props, surface.rows)
+      const place = placeOver(its.props.isApp === true ? surface.beneath.map(asInTerminal) : surface.beneath, rows, its)
       unlike = place.rise === its.place.rise && place.free === its.place.free ? 0 : unlike + 1
       if (unlike >= SURE) its.place = place
       if (!surface.isWindowFocused) return
@@ -182,7 +193,7 @@ const Stage: ClientModule<Props, Run[][]> = (given, surface) => {
       const isThere = WORLDS[its.world].goal !== undefined && its.crew.length === 0 && (its.act === 'done' || (its.act === 'idle' && its.land > 0))
       its.land = towards(its.land, isThere ? 1 : 0, LANDS)
       its.lift = towards(its.lift, its.place.rise * 4, DOTS)
-      const picture = paint(its, surface.rows, surface.isMotionReduced)
+      const picture = paint(its, rows, surface.isMotionReduced)
       const key = JSON.stringify(picture)
       if (key === drawn) return
       drawn = key
@@ -191,9 +202,24 @@ const Stage: ClientModule<Props, Run[][]> = (given, surface) => {
   }
 
   // Wherever nothing is drawn, the chat shows
+  const picture = surface.state ?? []
+  if ('tiles' in picture) {
+    return (
+      <Box width={APP_COLUMNS} height={APP_ROWS}>
+        {picture.tiles.map(([left, top, width, height, color]) => (
+          <Box position="absolute" left={left} top={top} width={width} height={height} backgroundColor={color} />
+        ))}
+        {picture.words.map(({ left, top, text, color }) => (
+          <Box position="absolute" left={left} top={top}>
+            <Text color={color}>{text}</Text>
+          </Box>
+        ))}
+      </Box>
+    )
+  }
   return (
     <Box flexDirection="column" width={COLUMNS}>
-      {(surface.state ?? []).map(row => (
+      {picture.map(row => (
         <Box height={1}>
           {row.map(({ text, ...colors }) => (
             <Text {...colors}>{text}</Text>
