@@ -231,6 +231,7 @@ export const train: World = {
     c.rect(-4, 9, 36, 3, DARK)
     if (isMoving(moment)) puffs(c, moment.s, [CHIMNEY[0], CHIMNEY[1] - 3], 10)
   },
+  bottom: WATER,
   front: engine,
   helper: passenger,
   // The station, with its clock
