@@ -19,15 +19,15 @@ const think: Play = {
   },
 }
 
-/** Drawings on a rock, which his torch brings out. */
-const PAINTED = ['..r....r', '.rrr..rr', '..r..rrr', '.r.r.r.r']
+/** Old paintings on the wall: a bull, and one of his own forefathers. The torch brings out the one it is held to. */
+const BULL = ['r.r....r', 'rrrrrrr.', 'rrrrrrr.', '..rrrrr.', '..r...r.'], FOREFATHER = ['.rrrrrr.', '.r.rr.r.', 'rrrrrrrr', '.rrrrrr.', '.r.rr.r.']
 const readAct: Play = {
-  pose: t => ({ x: 1, right: track(t % 4, [0, 0], [1.5, 3], [2.5, 3], [4, 0]) }),
+  pose: t => ({ x: 1, right: track(t % 5, [0, 0], [1.8, 0], [2.3, 5], [4.3, 5], [4.8, 0]) }),
   draw: (c, { t, him: { hand: [x, y] } }) => {
-    c.rect(26, 0, 10, DECK, STONE)
-    c.rect(26, 0, 2, 4, undefined)
-    // By the light of the torch
-    PAINTED.forEach((row, j) => [...row].forEach((one, i) => one === 'r' && c.dot(27 + i, 4 + j, Math.abs(y - 3 - j) < 4 ? RED : SHADE)))
+    c.rect(26, -4, 10, DECK + 4, STONE)
+    const isHigh = y < 5
+    c.sprite(27, -2, BULL, { r: isHigh ? RED : SHADE })
+    c.sprite(27, 5, FOREFATHER, { r: isHigh ? SHADE : RED })
     c.rect(x + 2, y - 1, 2, 4, WOOD)
     c.rect(x + 2, y - 4, 2, 3, Math.floor(t * 8) % 2 === 0 ? GOLD : RIM)
     if (Math.floor(t * 6) % 2 === 0) c.rect(x + 2, y - 5, 1, 1, GOLD)

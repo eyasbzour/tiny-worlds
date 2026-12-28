@@ -115,14 +115,15 @@ const compact: Play = {
 }
 
 const BUBBLES = { small: ['....', '.LL.', '.LL.'], big: ['.LL.', 'L..L', 'L..L', '.LL.'] } as const
+/** From his mouth down and up again, to a bowl with a lighter rim. */
+const PIPE = ['....SSSS', '....SSSS', 'BB..BBBB', '.BBBBBBB', '...BBBBB', '....BBB.']
 /** He only blows bubbles with it. */
-const idle = rests(s => ({ x: Math.sin(s * 0.5) > 0 ? 1 : 0 }), (c, { t, s }) => {
+const idle = rests(s => ({ x: Math.sin(s * 0.5) > 0 ? 1 : 0, right: -1 }), (c, { t, s }) => {
   if (t > ASLEEP) return
-  c.rect(20, 7, 4, 1, BROWN)
-  c.rect(24, 5, 3, 3, BROWN)
+  c.sprite(HIM + 12, 4, PIPE, INKS)
   for (let i = 0; i < 2; i++) {
     const p = (s * 0.3 + i / 2) % 1
-    if (p < 0.9) c.sprite(24 + 2 * Math.round(Math.sin(p * 7 + i * 2)), Math.round(1 - 18 * p), p < 0.2 ? BUBBLES.small : BUBBLES.big, INKS)
+    if (p < 0.9) c.sprite(24 + 2 * Math.round(Math.sin(p * 7 + i * 2)), Math.round(-18 * p), p < 0.2 ? BUBBLES.small : BUBBLES.big, INKS)
   }
 })
 
