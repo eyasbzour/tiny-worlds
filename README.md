@@ -63,7 +63,7 @@ Each world has its own way of showing the same things. Editing is painting a pic
 |---|---|
 | Terminal, fullscreen layout | Yes |
 | Desktop app, Code tab | Yes, in sessions on your own computer |
-| Claude app on a phone, in a Claude Code session | Yes, above the message box, if the session has the mod |
+| Claude app on a phone | Not yet. He is ready for it, but the app didn't draw mods when I tried it in a cloud session on an iPhone |
 | Chat on claude.ai or in the app, Cowork, the VS Code panel | No |
 
 ![How he looks in the app, on dark and on light](docs/app.png)
@@ -82,13 +82,13 @@ Each world has its own way of showing the same things. Editing is painting a pic
 
 He stands on top of notices and queued messages. If there is no room for him, he hides until there is.
 
-On a phone he takes up room of his own, so he only stays while there is work. When Claude is done he celebrates, gets bored and dozes off, until a stage hook yanks him out of the picture. With your next message it shoves him back in.
+Should the phone app start to draw mods, he will stand above the message box there, and only while there is work. When Claude is done he celebrates, gets bored and dozes off, until a stage hook yanks him out of the picture. With your next message it shoves him back in.
 
 ## Good to know
 
 - I have only used it in Windows Terminal on Windows 11, with Claude Code 2.1.358. In other terminals it draws with coarser blocks, because their fonts may lack the fine ones.
 - The desktop app is new in 0.9.0. So far I have only tested the drawing with Claude Code's own test tools, so please open an issue if something looks off.
-- On a phone he is a short loop for each scene, so he moves a little less smoothly there. This is new in 0.15.0 and tested only with Claude Code's own test tools. Not every cloud session draws mods.
+- The drawing for phones is new in 0.15.0. It has only been tested with Claude Code's own test tools, and never been seen on a phone.
 - Thin lines across Clawd in a terminal come from the font size. A character is often an odd number of pixels high, so the edges between rows get blended. Zooming in or out a step can change that.
 - He is gone while Claude asks for permission to run something. Claude Code hides the message box then, and mods can only draw there when the chat leaves room.
 - Above a question he only shows up in a terminal window with at least 28 rows.
