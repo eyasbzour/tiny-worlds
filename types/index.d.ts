@@ -23,8 +23,10 @@ export type Scene = {
   /** Shown beside the picture during the `/world` tour, and which tour that is. */
   label?: string
   trip?: number
-  /** In the tour, something that otherwise only comes now and then: how he turns up, what he does when he thinks for long, who comes by, or one of the things he does when he is bored. */
-  show?: 'arrives' | 'broods' | 'surprise' | number
+  /** Goes up whenever `/world` asks for him, which brings him back if he was yanked out. */
+  calls?: number
+  /** In the tour, something that otherwise only comes now and then: how he turns up, what he does when he thinks for long, who comes by, how he is yanked out, or one of the things he does when he is bored. */
+  show?: 'arrives' | 'broods' | 'surprise' | 'yank' | number
 }
 
 /** What a phone shows, if he is there: the scene, whether he is just being shoved in or yanked out, and whether he stands on a question, which has a picture of its own. */

@@ -16,7 +16,7 @@ const isLoop = (source: string): boolean => /steps\(1\) infinite/.test(source)
 
 for (const world of NAMES) test(`a phone gets every scene of the ${world}, each small enough`, { timeoutMs: 20_000 }, () => {
   const sources = tourOf(world).map(({ ms: _, ...stop }) => loopOf({ scene: { ...START, world, ...stop } }))
-  sources.push(...(['in', 'out'] as const).map(way => loopOf({ scene: { ...START, world }, way })))
+  sources.push(loopOf({ scene: { ...START, world }, way: 'in' }))
   for (const source of sources) {
     // The most Claude Code takes
     expect(source.length < 131_072 ? 'fine' : `${source.length}`).toBe('fine')

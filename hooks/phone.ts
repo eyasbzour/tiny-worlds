@@ -1,10 +1,11 @@
 import type { Phone, Scene } from '../types'
 import { FRAME_MS } from './busy/motion'
 import { PER_COLUMN, PER_ROW } from './busy/pixels'
-import { Canvas, COLUMNS, GRAY, HEIGHT, LINE, PALE, WIDTH } from './draw'
+import { Canvas, WIDTH } from './draw'
+import { HAS, shove, yank } from './hook'
 import { APP_COLUMNS, APP_ROWS, tilesOf } from './tiles'
 import { WORLDS } from './worlds'
-import { ASLEEP, ease, FLIES, headOf, perform } from './worlds/play'
+import { ASLEEP, FLIES, perform } from './worlds/play'
 import type { Helper } from './worlds/play'
 import { SURPRISES } from './worlds/surprises'
 
@@ -51,36 +52,9 @@ const join = (pieces: readonly string[]): string => {
   return [...paths].map(([color, d]) => `<path fill="${color}" d="${d}"/>`).join('') + pieces.filter(piece => piece.startsWith('<')).join('')
 }
 
-/** Moves all of the picture to the right by whole characters. */
-const slide = (canvas: Canvas, by: number): void => {
-  const columns = Math.round(by / 2)
-  const before = canvas.dots.slice()
-  for (let i = 0; i < before.length; i++) {
-    const x = (i % WIDTH) - columns * 2
-    canvas.dots[i] = x >= 0 && x < WIDTH ? before[i - columns * 2] : undefined
-  }
-  const letters = [...canvas.letters]
-  canvas.letters.clear()
-  for (const [at, letter] of letters) if ((at % COLUMNS) + columns >= 0 && (at % COLUMNS) + columns < COLUMNS) canvas.letters.set(at + columns, letter)
-}
-/** A stage hook that reaches in from the right, with its bend at `x` and its pole at `y`. */
-const crook = (canvas: Canvas, x: number, y: number): void => {
-  canvas.dx = canvas.dy = 0
-  canvas.floor = HEIGHT
-  canvas.rect(x + 1, y + 1, WIDTH, 1, GRAY)
-  canvas.rect(x + 1, y, WIDTH, 1, PALE)
-  canvas.rect(x, y - 5, 2, 6, PALE)
-  canvas.rect(x + 1, y - 6, 4, 2, PALE)
-  canvas.rect(x + 4, y - 5, 2, 2, PALE)
-}
-/** When the hook is on its way to him, has him, and pulls, in seconds, and when he is gone. */
-const REACHES = 2.6, HAS = 3.3, PULLS = 3.9, GONE = 4.5
-/** When he is back in his place, and the hook out of the picture. */
-const BACK = 0.6, FREE = 1.4
+/** Seconds he sleeps before the hook comes for him. */
+export const DOZES = 2.6
 export const OUT_MS = 4800, IN_MS = 1500
-/** How far to the right everything is, and how far the hook is from him. */
-const pulled = (t: number): number => (t < PULLS ? -2 * ease(t, HAS + 0.2, PULLS) : WIDTH * Math.min(1, (t - PULLS) / (GONE - PULLS)) ** 2)
-const shoved = (t: number): number => WIDTH * Math.max(0, 1 - t / BACK) ** 2 - (t > BACK && t < BACK + 0.15 ? 2 : 0)
 
 const framesOf = (scene: Scene, way: Phone['way']): { frames: string[][]; step: number } => {
   const { [scene.world]: world } = WORLDS
@@ -101,16 +75,10 @@ const framesOf = (scene: Scene, way: Phone['way']): { frames: string[][]; step: 
     const canvas = new Canvas()
     const land = act === 'done' && world.goal !== undefined ? Math.min(1, t / LANDS) : 0
     // The hook wakes him
-    const age = way === 'out' && t < HAS ? ASLEEP + 1 + t : t
+    const age = way === 'out' && t < DOZES + HAS ? ASLEEP + 1 + t : t
     perform(canvas, world, { ...its, act, was: act, age, s: t, since: 99, down: 0, crew: way === undefined ? crewOf(its, t) : [], lift: 0, sunk: 0, land, ...(its.show === 'surprise' && { surprise: t }) })
-    if (way !== undefined) {
-      const [x, y] = headOf(canvas)
-      const by = way === 'out' ? pulled(t) : shoved(t)
-      if (way === 'out' && t >= HAS && t < PULLS) canvas.letter(x + 4 - canvas.dx, y - 11 - canvas.dy, '!', LINE)
-      slide(canvas, by)
-      const away = WIDTH * (way === 'out' ? 1 - ease(t, REACHES, HAS) : ease(t, BACK + 0.15, FREE))
-      crook(canvas, x - 3 + 2 * Math.round((by + away) / 2), y + 6)
-    }
+    if (way === 'out') yank(canvas, t - DOZES)
+    if (way === 'in') shove(canvas, t)
     return piecesOf(canvas)
   })
   if ('step' in world) world.leave()
@@ -131,8 +99,9 @@ export const lastsOf = ({ world: name, show }: Scene): number => {
  * The drawing. What never moves is in it once, and of the rest one frame shows after the other.
  * On his `way` in or out it plays only once, and then he stays where he got to.
  */
-export const loopOf = ({ scene, way }: Pick<Phone, 'scene' | 'way'>): string => {
-  const { place: _, visitAt: __, trip: ___, label, ...its } = scene
+export const loopOf = ({ scene, way: given }: Pick<Phone, 'scene' | 'way'>): string => {
+  const way = scene.show === 'yank' ? 'out' : given
+  const { place: _, visitAt: __, trip: ___, calls: ____, label, ...its } = scene
   const key = JSON.stringify([its, way, label !== undefined])
   const known = made.get(key)
   if (known !== undefined) return known

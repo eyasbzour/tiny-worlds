@@ -57,7 +57,7 @@ const DESK_WORKS = DESK_STOPS.reduce<Told[]>((all, [label, seconds, act, more, i
 export const tourOf = (world: World): readonly Stop[] => {
   const { [world]: its } = WORLDS
   const surprise: Told = ['Surprise', SURPRISES[world].lasts, { show: 'surprise' }]
-  if (!('bored' in its)) return stops(world, [...DESK_WORKS, surprise])
+  if (!('bored' in its)) return stops(world, [...DESK_WORKS, surprise, ['Yanked out', 5, { show: 'yank', isTired: true }]])
 
-  return stops(world, [...WORKS, ...its.bored.map(({ lasts }, show): Told => ['Bored', lasts + 0.5, { show }]), surprise])
+  return stops(world, [...WORKS, ...its.bored.map(({ lasts }, show): Told => ['Bored', lasts + 0.5, { show }]), surprise, ['Yanked out', 5, { show: 'yank' }]])
 }

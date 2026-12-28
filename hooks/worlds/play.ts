@@ -226,7 +226,7 @@ const turn = (t: number, [first, every]: readonly [number, number]): readonly [n
 /** Something that only comes now and then, if it is time for that, and for how many seconds he has been at it. */
 const bitOf = ({ arrives, broods, bored }: Acted, { act, isTired, seed, show, since, age }: Moment): { bit: Bit; t: number } | undefined => {
   const at = (bit: Bit | undefined, t: number): { bit: Bit; t: number } | undefined => (bit !== undefined && t >= 0 && t < bit.lasts ? { bit, t } : undefined)
-  if (show === 'surprise') return undefined
+  if (show === 'surprise' || show === 'yank') return undefined
   if (show !== undefined) return at(show === 'arrives' ? arrives : show === 'broods' ? broods : bored[show], age)
   if (act !== 'idle' && act !== 'think') return undefined
   if (since < arrives.lasts) return at(arrives, since)

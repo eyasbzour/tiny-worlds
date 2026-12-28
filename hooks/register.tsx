@@ -50,6 +50,9 @@ let isInTerminal = true
 let isAsking = false
 const tellPhone = async ($: EngineInterface): Promise<void> => follow($, await read($, scene), isAsking)
 
+/** Has him come back, if he was yanked out. */
+const call = ($: EngineInterface): Promise<unknown> => update($, scene, was => ({ ...was, calls: (was.calls ?? 0) + 1 }))
+
 // Nothing waits for the picture, and nothing here may ever get in Claude's way.
 const change = ($: EngineInterface, what: Partial<Scene>): void => {
   const desk = deskFor(act)
@@ -258,6 +261,7 @@ export const register: Register = on => {
     const [first] = words
     if (words.length === 1 && (first === 'off' || first === 'on')) {
       await update($, isHidden, () => first === 'off')
+      if (first === 'on') await call($)
       if (first === 'on') peek($, await read($, scene))
       return say(first === 'off' ? 'He is gone. Type /world on to get him back.' : 'He is back.')
     }
@@ -282,6 +286,7 @@ export const register: Register = on => {
       })
       if (first !== 'off') await update($, isHidden, () => false)
       play($, ++tours, [])
+      if (first !== 'off') await call($)
       peek($, await read($, scene))
       return say(tell(choice))
     }
