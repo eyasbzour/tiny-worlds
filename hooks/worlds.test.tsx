@@ -1,0 +1,171 @@
+import { expect, mock, test } from 'claude-code/testing'
+
+import type { World } from '../types'
+import { COLUMNS, FINE, ROWS } from './draw'
+import { tourOf } from './tour'
+import { WORLDS } from './worlds'
+
+const BESIDE = {
+  plugin: 'tiny-worlds', surface: 'terminal', viewport: { columns: 120, rows: 40, isFullscreen: true },
+  component: 'BesidePrompt', requestId: 'site:beside-prompt', props: { maxColumns: 50, floatRows: 8, floatColumns: 40, isWorking: false, view: {} },
+} as const
+
+for (const world of Object.keys(WORLDS) as World[]) test(`every scene of the ${world} draws, and most of it is see-through`, async ($, on) => {
+  const clock = mock.clock(on, { now: 1 })
+  mock.env(on, { WT_SESSION: 'x' })
+  mock.store(on)
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100, percent: 40 }, rateLimits: [] } }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const ship = await $.ui.mount(BESIDE)
+  await ship.resize({ columns: COLUMNS, rows: ROWS, in: 'stage' })
+  await $.command.run({ command: 'world', args: world, origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })
+  expect((await ship.find({ type: 'Client' }))?.props.props).toMatchObject({ world })
+  const scenes = new Set<string>()
+  const stops = tourOf(world)
+  for (const { ms } of stops) {
+    const label = ((await ship.find({ type: 'Client' }))?.props.props as { label?: string }).label
+    for (let k = 0; k < 9; k++) await ship.advance(300)
+    const all = await ship.findAll({ type: 'Text', in: 'stage' })
+    const text = [...all.map(({ text }) => text).join('')]
+    expect(text.length).toBe(COLUMNS * ROWS)
+    const drawn = all.filter(({ props }) => props.color !== undefined || props.backgroundColor !== undefined).reduce((sum, { text }) => sum + [...text].length, 0)
+    expect(drawn > 20 && drawn < 230 ? 'fine' : `${label}: ${drawn}`).toBe('fine')
+    expect(text.every(one => /[\s~\w,?!]/.test(one) || FINE.includes(one))).toBe(true)
+    // Without the label, which is always another one
+    scenes.add(JSON.stringify(all.map(({ text, props }) => [text.replace(/[\s\w,?!]/g, ' '), props.color, props.backgroundColor])))
+    await clock.advance(ms)
+  }
+  expect(scenes.size).toBe(stops.length)
+  await ship.unmount()
+})
+
+test('goes on from what the version with only a ship left behind', async ($, on) => {
+  mock.clock(on, { now: 1 })
+  mock.env(on, {})
+  on('state.get', (_, e) => ({ value: e.key === 'scene' ? { value: { act: 'idle', seed: 4, helpers: 0, storm: 0, isTired: false }, version: 1 } : { value: undefined, version: 0 } }))
+  const stage = await $.ui.mount(BESIDE)
+  await stage.resize({ columns: COLUMNS, rows: ROWS, in: 'stage' })
+  for (let k = 0; k < 10; k++) await stage.advance(100)
+  const drawn = (await stage.findAll({ type: 'Text', in: 'stage' })).filter(({ props }) => props.color !== undefined)
+  expect(drawn.length > 10).toBe(true)
+  await stage.unmount()
+})
+
+test('tells the desk who works for him, what he writes to them and how it ends', async ($, on) => {
+  mock.clock(on, { now: 1 })
+  mock.env(on, {})
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100, percent: 40 }, rateLimits: [] } }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  on('session.send', () => ({ isDelivered: true }))
+  on('agent.list', () => ({ value: [{ id: 'a', name: 'ann', status: 'running' }, { id: 'b', status: 'running', parentId: 'a' }] }) as never)
+  const stage = await $.ui.mount(BESIDE)
+  const desk = async (): Promise<unknown> => ((await stage.find({ type: 'Client' }))?.props.props as { desk?: unknown }).desk
+  await $.turn.start({ text: 'hi', turnId: 't' })
+  expect(await desk()).toMatchObject({ act: 'ponder', helpers: [] })
+  // His own gets its job by paper plane, and one that this one started doesn't
+  await $.turn.start({ text: 'go', turnId: 'a1', agentId: 'a' } as never)
+  await $.turn.start({ text: 'go', turnId: 'b1', agentId: 'b' } as never)
+  const { helpers: [ann, bob] = [], mail } = (await desk()) as { helpers: number[]; mail: unknown[] }
+  expect(bob).toBe((ann ?? 0) + 1)
+  expect(mail).toMatchObject([{ way: 'out', to: ann, isJob: true }])
+  await $.session.send({ to: 'ann', text: 'x', origin: { kind: 'model' } } as never)
+  expect(((await desk()) as { mail: unknown[] }).mail.at(-1)).toMatchObject({ way: 'out', to: ann })
+  await $.turn.complete({ turnId: 'a1', agentId: 'a', answer: '', reason: 'error' } as never)
+  expect(await desk()).toMatchObject({ helpers: [bob], cut: [{ id: ann, how: 'failed' }] })
+  await stage.unmount()
+})
+
+test('follows a turn, floats up on notices and queued messages, and goes when it is told to', async ($, on) => {
+  mock.clock(on, { now: 1 })
+  mock.env(on, {})
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100, percent: 40 }, rateLimits: [] } }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  await $.turn.start({ text: 'hi', turnId: 't' })
+  const ship = await $.ui.mount(BESIDE)
+  expect((await ship.find({ type: 'Client' }))?.props.props).toMatchObject({ act: 'think', seed: 1 })
+  // Never the same world twice in a row
+  const worldNow = async (): Promise<unknown> => ((await ship.find({ type: 'Client' }))?.props.props as { world: string }).world
+  for (let i = 0, last = await worldNow(); i < 8; i++) {
+    await $.turn.start({ text: 'hi', turnId: `t${i}` })
+    const now = await worldNow()
+    expect(now === last).toBe(false)
+    last = now
+  }
+  // The ship is in the line itself, so its last row is that of the line
+  for (let i = 0; (await worldNow()) !== 'ship'; i++) await $.turn.start({ text: 'hi', turnId: `s${i}` })
+  await ship.resize({ columns: COLUMNS, rows: ROWS, in: 'stage' })
+
+  /** The last row with anything of the ship in it. */
+  const lowest = async (beneath: readonly (readonly [y: number, rows: number, kind: 'interface' | 'conversation'])[]): Promise<number> => {
+    await ship.setBeneath(beneath.map(([y, rows, kind]) => ({ x: 0, y, columns: COLUMNS, rows, kind })), { in: 'stage' })
+    for (let k = 0; k < 20; k++) await ship.advance(50)
+    let [at, last] = [0, -1]
+    for (const { text, props } of await ship.findAll({ type: 'Text', in: 'stage' })) {
+      if (props.color !== undefined && text.trim() !== '' && text.trim() !== '~') last = Math.floor(at / COLUMNS)
+      at += [...text].length
+    }
+    return last
+  }
+  // The message box's own line, and chat text, are no reason to move
+  expect(await lowest([[9, 1, 'conversation'], [2, 5, 'conversation']])).toBe(9)
+  expect(await lowest([[8, 1, 'interface']])).toBe(7)
+  expect(await lowest([[3, 2, 'interface'], [6, 1, 'interface'], [8, 1, 'interface']])).toBe(2)
+  // A notice with a queued message just above it, too close for him to fit in between
+  expect(await lowest([[8, 1, 'interface'], [5, 1, 'interface']])).toBe(4)
+  // No room for his head
+  expect(await lowest([[0, 9, 'interface']])).toBe(-1)
+  expect(await lowest([])).toBe(9)
+
+  await $.command.run({ command: 'world', args: 'off', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })
+  expect(await ship.find({ type: 'Client' })).toBe(undefined)
+  await ship.unmount()
+})
+
+test('keeps to the worlds and the order that were chosen, and has someone come by every 4 to 15 messages', async ($, on) => {
+  mock.clock(on, { now: 1 })
+  mock.env(on, {})
+  // What an older version might have left behind
+  mock.store(on, { choice: { off: ['farmer', 'cave'], order: 'ship' } })
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100, percent: 40 }, rateLimits: [] } }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  const stage = await $.ui.mount(BESIDE)
+  const visits = new Set<number>()
+  const worlds = async (many: number): Promise<string[]> => {
+    const seen: string[] = []
+    for (let i = 0; i < many; i++) {
+      await $.turn.start({ text: 'hi', turnId: `m${i}` })
+      const { world, visitAt } = (await stage.find({ type: 'Client' }))?.props.props as { world: string; visitAt?: number }
+      seen.push(world)
+      // The tour that naming a world starts has none
+      if (visitAt !== undefined) visits.add(visitAt)
+    }
+    return seen
+  }
+  const world = async (args: string): Promise<string> => ((await $.command.run({ command: 'world', args, origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })) as { text: string }).text
+
+  expect(await world('list')).toBe('Mixed at random, one per message: ship, desk, painter, farm, space, detective, wizard, kitchen, train, orchestra. Off: cave.')
+  expect((await worlds(60)).includes('cave')).toBe(false)
+  await world('order ship, Cave ship farm')
+  expect(await worlds(6)).toEqual(['ship', 'cave', 'ship', 'farm', 'ship', 'cave'])
+  await world('off ship')
+  expect(await worlds(3)).toEqual(['cave', 'farm', 'cave'])
+  expect(await world('order ship boat')).toMatch(/no world called boat/)
+  expect(await worlds(1)).toEqual(['farm'])
+  await world('only wizard train')
+  expect(new Set(await worlds(20))).toEqual(new Set(['wizard', 'train']))
+  expect(await world('off train wizard')).toMatch(/has to stay on/)
+  await world('kitchen')
+  expect(new Set(await worlds(4))).toEqual(new Set(['kitchen']))
+  await world('random')
+  expect(new Set(await worlds(20))).toEqual(new Set(['wizard', 'train', 'kitchen']))
+
+  const at = [0, ...visits]
+  const gaps = at.slice(1).map((visit, i) => visit - (at[i] ?? 0))
+  expect(gaps.every(gap => gap >= 4 && gap <= 15)).toBe(true)
+  expect(new Set(gaps).size > 2).toBe(true)
+  await stage.unmount()
+})

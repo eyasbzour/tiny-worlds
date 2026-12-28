@@ -1,0 +1,5 @@
+{
+  "name": "tiny-worlds",
+  "owner": { "name": "eyasbzour" },
+  "plugins": [{ "name": "tiny-worlds", "source": "./" }]
+}

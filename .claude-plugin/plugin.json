@@ -1,0 +1,8 @@
+{
+  "name": "tiny-worlds",
+  "version": "0.8.0",
+  "description": "One of eleven tiny animated worlds above the message box, from a ship to a night train, where Clawd acts out what Claude is doing. Uses no tokens.",
+  "author": { "name": "eyasbzour" },
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}

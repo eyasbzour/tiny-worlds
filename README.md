@@ -1,0 +1,91 @@
+# tiny-worlds
+
+A Claude Code mod that puts a small animated Clawd above your message box. He acts out what Claude is doing: reading, editing, running commands, waiting for subagents. There are eleven worlds he can do it in, and by default you get a different one with each message.
+
+![Clawd at work in all eleven worlds, one after the other](docs/tour.gif)
+
+It uses no tokens. The mod only draws, and sends nothing to Claude or to any server.
+
+## Install
+
+You need Claude Code in a terminal, in the fullscreen layout (`/tui fullscreen`). In Claude Code, type:
+
+```
+/plugin install tiny-worlds --marketplace eyasbzour/tiny-worlds
+```
+
+Answer `y` to add the marketplace, then pick a scope.
+
+## Choose your worlds
+
+![The commands in a terminal, with the wizard at the bottom right](docs/terminal.png)
+
+| Type | What happens |
+|---|---|
+| `/world` | Plays every scene of the current world, in under two minutes |
+| `/world ship` | Stays on the ship, and plays its scenes |
+| `/world order ship farm wizard` | Goes through these in this order, one per message, then starts over. You can name a world more than once |
+| `/world random` | Mixes all the worlds that are on |
+| `/world only ship farm` | Turns every other world off |
+| `/world off cave train` | Turns these off |
+| `/world on cave` | Turns it back on. `/world on all` turns on everything |
+| `/world list` | Shows what you have chosen |
+| `/world off` and `/world on` | Hides Clawd and brings him back |
+
+Your choice of worlds is saved and applies to new sessions too.
+
+## The worlds
+
+![A still from each of the eleven worlds](docs/worlds.png)
+
+Each world has its own way of showing the same things. Editing is painting a picture in one and playing the piano in another. Every 4 to 15 messages somebody drops by unannounced:
+
+| World | Clawd is | Who drops by |
+|---|---|---|
+| `ship` | a sailor | a kraken |
+| `desk` | at his computer | a cat |
+| `cave` | a miner | a dinosaur |
+| `painter` | a painter | a snail that leaves a trail of paint |
+| `farm` | a farmer | a flying saucer that takes the cow |
+| `space` | an astronaut | a whale |
+| `detective` | a detective | the thief, behind his back |
+| `wizard` | a wizard | a dragon |
+| `kitchen` | a chef | a mouse after the cheese |
+| `train` | a train driver | a turtle on a balloon |
+| `orchestra` | a conductor | an opera singer |
+
+![The surprise visitor of each world](docs/surprises.gif)
+
+## What he reacts to
+
+- Thinking, reading, editing, running a command, browsing the web, writing a reply and compacting each have a scene.
+- Subagents show up as little helpers next to him. You can see which ones finish and which ones fail.
+- When commands keep failing, things start to go wrong around him.
+- When requests to Claude don't get through, he tries to fix the connection.
+- From 85% of your 5-hour limit he is worn out.
+- If you leave him alone for a while he gets bored and finds something to do, and later falls asleep.
+
+He stands on top of notices and queued messages. If there is no room for him, he hides until there is.
+
+## Good to know
+
+- I have only used it in Windows Terminal on Windows 11, with Claude Code 2.1.358. In other terminals it draws with coarser blocks, because their fonts may lack the fine ones.
+- The Claude desktop app doesn't show him.
+- Thin lines across Clawd come from the font size. A character is often an odd number of pixels high, so the edges between rows get blended. Zooming in or out a step can change that.
+- The subagent scenes have been tested with simulated subagents, not yet with real ones.
+
+## Working on it
+
+```
+claude --plugin-dir .      # try it for one session
+claude plugin test .       # run the tests
+claude plugin validate .
+```
+
+Each world is one file in `hooks/worlds/`. To add one, write its file, give it a visitor in `surprises.ts`, and add its name to `index.ts` and to the `World` type in `types/index.d.ts`.
+
+## Credits
+
+The Clawd at the desk, his animations and the way Clawd is drawn come from [busy-clawd](https://github.com/samyin999/busy-clawd) by samyin999, under the MIT license ([copy](LICENSE-busy-clawd.txt)). The other ten worlds were made for this mod.
+
+The rest is under the [MIT license](LICENSE). Clawd is Anthropic's mascot. This is a fan project, and Anthropic has nothing to do with it.

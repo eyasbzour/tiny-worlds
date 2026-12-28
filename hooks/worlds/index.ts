@@ -1,0 +1,15 @@
+import type { World as Name } from '../../types'
+import { cave } from './cave'
+import { desk } from './desk'
+import { detective } from './detective'
+import { farm } from './farm'
+import { kitchen } from './kitchen'
+import { orchestra } from './orchestra'
+import { painter } from './painter'
+import type { World } from './play'
+import { ship } from './ship'
+import { space } from './space'
+import { train } from './train'
+import { wizard } from './wizard'
+
+export const WORLDS: Readonly<Record<Name, World>> = { ship, desk, cave, painter, farm, space, detective, wizard, kitchen, train, orchestra }

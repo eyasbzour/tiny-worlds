@@ -1,0 +1,207 @@
+import type { Beneath, ClientModule } from 'claude-code'
+
+import type { Act, Scene, World } from '../types'
+import { FRAME_MS } from './busy/motion'
+import { Canvas, cells, COLUMNS, LEFT, LINE, ROWS } from './draw'
+import type { Run } from './draw'
+import { WORLDS } from './worlds'
+import { SURPRISES } from './worlds/surprises'
+import { FLIES, perform, ROOM, STAYS } from './worlds/play'
+import type { Helper } from './worlds/play'
+
+type Props = Scene & { isFine: boolean }
+/** How long he is pleased with a finished response, in seconds, before he rests. */
+const PLEASED = 5
+/** How long each act stays at least, in seconds, so that quick steps don't make him flicker. */
+const LEAST = 1.2
+/** Seconds he takes to duck out of sight, and to come up with something else in his hands. */
+const DUCKS = 0.16
+const RISES = 0.32
+/** In one frame, how much of one world can go down to make way for the next, how much closer the goal can get, and how many dots the picture can go up or down. */
+const SINKS = 0.1
+const LANDS = 0.027
+const DOTS = 2
+/** For how many frames something has to be under the picture, or gone, before it moves. */
+const SURE = 6
+/** With fewer free rows than this he would lose his head, so then there is no picture. */
+const LEAST_ROWS = 3
+
+/**
+ * `now` is the time in this life, in milliseconds, which goes on by one frame with every frame.
+ * What is on show, since when, and what was before it. `ducksAt` is when he started to duck, while he does, and `hasDucked`
+ * whether he comes up from there. `crew` is who is in the picture with him, `cameAt` when this world came up, `toldAt` when the message came, and `lift` how many dots it is above the
+ * message box's line, on its way to its `place`. `world` goes down, by `sunk`, when it is another one's turn, and `land` is how
+ * close the goal is.
+ */
+type Life = { now: number; props: Props; act: Act; was: Act; actAt: number; ducksAt?: number; hasDucked: boolean; crew: Helper[]; cameAt: number; toldAt: number; lift: number; place: Place; world: World; sunk: number; land: number }
+/** Kept here, so that he goes on where he was after something else had the screen. */
+let life: Life | undefined
+const started = new WeakSet<object>()
+
+const towards = (from: number, to: number, step: number): number => from + Math.max(-step, Math.min(step, to - from))
+
+/** What he is to act out. Without a connection, nothing else matters. */
+const actOf = ({ act, desk }: Props): Act => (desk?.act === 'stuck' ? 'stuck' : act)
+
+/** Goes on to the act that Claude is in by now, once the one on show has had its time. */
+const follow = (life: Life): void => {
+  const { now, act, props, actAt, ducksAt } = life
+  const shown = (now - actAt) / 1000
+  // He is only pleased for so long, and then rests until there is something else
+  const isRested = props.act === 'done' && (act === 'idle' || (act === 'done' && shown > PLEASED))
+  const wanted = isRested ? 'idle' : actOf(props)
+  const hasDucked = ducksAt !== undefined && (now - ducksAt) / 1000 >= DUCKS
+  if (ducksAt !== undefined && !hasDucked) return
+  // Nothing holds him back from resting
+  if (!hasDucked && (wanted === act || (shown < LEAST && act !== 'idle' && wanted !== 'idle'))) return
+  if (!hasDucked && !(WORLDS[life.world].bare.includes(act) && WORLDS[life.world].bare.includes(wanted))) {
+    life.ducksAt = now
+    return
+  }
+  delete life.ducksAt
+  Object.assign(life, { was: act, act: wanted, actAt: now, hasDucked })
+}
+
+/** The places there are for helpers, from him outward, and how many seconds later than the one before it each gets to know what to do. */
+const PLACES = [0, 1, 2], LATER = 0.45
+/** Who works for him now, a frame later. One that is done stays for a moment, to show how it went. */
+const crewAfter = (crew: readonly Helper[], { desk, helpers }: Props): Helper[] => {
+  const dt = FRAME_MS / 1000
+  const ids = desk?.helpers ?? Array.from({ length: helpers }, (_, i) => i + 1)
+  const howOf = (id: number): 'failed' | 'done' => (desk?.cut?.some(one => one.id === id) === true ? 'failed' : 'done')
+  const now = crew.flatMap((one): Helper[] => {
+    const age = one.age + dt
+    if (ids.includes(one.id)) return [{ id: one.id, place: one.place, age, t: 0 }]
+    // Nobody has seen one that was over before it came up
+    return one.t < STAYS && age > FLIES ? [{ ...one, age, how: one.how ?? howOf(one.id), t: one.t + dt }] : []
+  })
+  for (const id of ids) {
+    if (now.some(one => one.id === id)) continue
+    const place = PLACES.find(i => !now.some(one => one.place === i))
+    if (place === undefined) break
+    now.push({ id, place, age: Math.min(0, ...now.map(({ age }) => age - LATER)), t: 0 })
+  }
+
+  return now
+}
+
+/** How many free rows he needs for himself, his hat and a thought. */
+const ENOUGH = 6
+/** Where he can stand: `rise` rows above the message box's line, with so many free rows above that. */
+type Place = { rise: number; free: number }
+/**
+ * The picture is cut wherever Claude Code has something of its own above the message box, such as a notice or queued messages.
+ * So he stands on the lowest of those with enough room above it, or else on the one with the most.
+ */
+const placeOver = (beneath: readonly Beneath[], rows: number, { crew, land, world }: Life): Place => {
+  const its = WORLDS[world]
+  const places = Math.max(0, ...crew.map(({ place }) => place + 1))
+  const from = (LEFT + its.from) / 2 - Math.max(places * ('apart' in its ? its.apart : 6), land > 0 ? ROOM / 2 : 0)
+  const taken = new Set<number>()
+  for (const { kind, x, y, columns, rows: high } of beneath) if (kind === 'interface' && x + columns > from) for (let row = Math.floor(y); row < y + high; row++) taken.add(row)
+  const last = rows - 1
+  let best: Place = { rise: 0, free: 0 }
+  for (let row = last; row > 0 && best.free < ENOUGH; row--) {
+    if (row !== last && !taken.has(row)) continue
+    let free = 0
+    while (free < row && !taken.has(row - free - 1)) free++
+    if (free > best.free) best = { rise: last - row, free }
+  }
+
+  return best
+}
+
+/** How many seconds after the message was sent someone comes by. */
+const COMES = 5
+/** For how many seconds someone has been there, if someone is. Helpers would be in the way, and in the tour they come when it is their turn. */
+const surpriseAt = ({ seed, visitAt, show, label }: Props, world: World, crew: number, age: number, told: number): number | undefined => {
+  const t = show === 'surprise' ? age : label === undefined && crew === 0 && seed === visitAt ? told - COMES : -1
+
+  return t >= 0 && t < SURPRISES[world].lasts ? t : undefined
+}
+
+const paint = ({ now, props, act, was, actAt, ducksAt, hasDucked, crew, cameAt, toldAt, lift, place: { rise, free }, world, sunk, land }: Life, rows: number, isStill: boolean): Run[][] => {
+  const canvas = new Canvas()
+  if (free >= LEAST_ROWS) {
+    const age = (now - actAt) / 1000
+    const p = Math.min(1, age / RISES) - 1
+    const surprise = surpriseAt(props, world, crew.length, age, (now - toldAt) / 1000)
+    // Down faster and faster, and up a little too far
+    const down = ducksAt !== undefined ? Math.min(1, (now - ducksAt) / 1000 / DUCKS) ** 2 : hasDucked ? -(2.4 * p ** 3 + 1.4 * p ** 2) : 0
+    perform(canvas, WORLDS[world], { ...props, ...(isStill ? { act, was: act, age: 1.5, s: 1, since: 99, down: 0, crew: crew.map(one => ({ ...one, age: 9 })), lift: rise * 4, sunk: 0, land: Math.round(land) } : { act, was, age, s: now / 1000, since: (now - cameAt) / 1000, ...(surprise !== undefined && { surprise }), down, crew, lift, sunk, land }) })
+    const { label } = props
+    // Above the helpers, with spaces that don't let the chat through
+    if (label !== undefined) [...` ${label} `].forEach((text, i) => canvas.letter(WORLDS[world].from - 2 - (label.length + 1 - i) * 2, -4, text === ' ' ? '\u00a0' : text, LINE))
+    // Nothing on the other side of whatever is above him
+    canvas.keep(ROWS - 1 - rise - free)
+  }
+
+  return cells(canvas, props.isFine, rows)
+}
+
+const Stage: ClientModule<Props, Run[][]> = (given, surface) => {
+  // While the mod is being updated, this may still hear from the version before, which knew other worlds or none. If it fails even once, it is gone for the session.
+  const props = { ...given, world: Object.hasOwn(WORLDS, given.world) ? given.world : 'ship' }
+  const { Box, Text } = surface.elements
+  // One that turns up after the end of a response has missed it
+  const act = props.act === 'done' && props.label === undefined ? 'idle' : actOf(props)
+  life ??= { now: 0, props, act, was: act, actAt: 0, hasDucked: false, crew: [], cameAt: 0, toldAt: 0, lift: 0, place: { rise: 0, free: surface.rows - 1 }, world: props.world, sunk: 0, land: 0 }
+  // A new message is a new trip, also when the last one ended the way this one starts
+  if (props.seed !== life.props.seed && life.act === 'done') Object.assign(life, { act: 'idle', actAt: life.now - LEAST * 1000 })
+  // In the tour, something that only comes now and then starts right away
+  if (props.show !== life.props.show) {
+    delete life.ducksAt
+    Object.assign(life, { act, was: act, actAt: life.now, hasDucked: false })
+  }
+  if (props.seed !== life.props.seed) life.toldAt = life.now
+  life.props = props
+  follow(life)
+
+  if (!started.has(surface)) {
+    started.add(surface)
+    const its = life
+    let [drawn, unlike] = ['', 0]
+    surface.every(FRAME_MS, () => {
+      its.now += FRAME_MS
+      const place = placeOver(surface.beneath, surface.rows, its)
+      unlike = place.rise === its.place.rise && place.free === its.place.free ? 0 : unlike + 1
+      if (unlike >= SURE) its.place = place
+      if (!surface.isWindowFocused) return
+      follow(its)
+      its.crew = crewAfter(its.crew, its.props)
+      // The old world goes down behind the line, and the new one comes up from there
+      its.sunk = towards(its.sunk, its.world === its.props.world ? 0 : 1, SINKS)
+      const { [its.world]: before } = WORLDS
+      if (its.sunk === 1) {
+        if ('leave' in before) before.leave()
+        Object.assign(its, { world: its.props.world, land: 0, cameAt: its.now })
+      }
+      const { [its.world]: here } = WORLDS
+      if ('step' in here) here.step(its.props, surface.isMotionReduced)
+      // He gets there when the work is done, and stays until there is more of it
+      const isThere = WORLDS[its.world].goal !== undefined && its.crew.length === 0 && (its.act === 'done' || (its.act === 'idle' && its.land > 0))
+      its.land = towards(its.land, isThere ? 1 : 0, LANDS)
+      its.lift = towards(its.lift, its.place.rise * 4, DOTS)
+      const picture = paint(its, surface.rows, surface.isMotionReduced)
+      const key = JSON.stringify(picture)
+      if (key === drawn) return
+      drawn = key
+      surface.setState(picture)
+    })
+  }
+
+  // Wherever nothing is drawn, the chat shows
+  return (
+    <Box flexDirection="column" width={COLUMNS}>
+      {(surface.state ?? []).map(row => (
+        <Box height={1}>
+          {row.map(({ text, ...colors }) => (
+            <Text {...colors}>{text}</Text>
+          ))}
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
+export default Stage
