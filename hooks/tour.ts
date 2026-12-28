@@ -29,6 +29,7 @@ const WORKS: readonly Told[] = [
   ['Still running', 5, { desk: { ...AT_REST, shell: 'running' } }],
   ['Near the limit', 4, { act: 'think', isTired: true, seed: 0 }],
   ['Near the limit', 4, { act: 'think', isTired: true, seed: 2 }],
+  ['Waiting for you', 5, { act: 'ask' }],
   ['Finished', 6, { act: 'done' }],
 ]
 /** The desk has a story of its own, as one thing there leads to the next. Each stop goes on from what the one before it left. */
@@ -46,11 +47,12 @@ const DESK_STOPS: readonly (readonly [label: string, seconds: number, act: DeskA
   ['A letter arrives', 9, 'think', { computer: 4, mail: [{ id: 5, way: 'in' }] }],
   ['No connection', 6, 'stuck', { mail: [] }],
   ['Compacting', 9, 'compact', { computer: 0 }],
+  ['Waiting for you', 5, 'pause'],
   ['Finished', 5, 'done', { shell: 'running', isCompacted: true }],
   ['Still running', 10, 'idle'],
   ['Near the limit', 8, 'idle', {}, true],
 ]
-const DESK_WORKS = DESK_STOPS.reduce<Told[]>((all, [label, seconds, act, more, isTired]) => [...all, [label, seconds, { isTired: isTired === true, desk: { ...AT_REST, ...all.at(-1)?.[2].desk, ...more, act } }]], [])
+const DESK_WORKS = DESK_STOPS.reduce<Told[]>((all, [label, seconds, act, more, isTired]) => [...all, [label, seconds, { ...(act === 'pause' && { act: 'ask' as const }), isTired: isTired === true, desk: { ...AT_REST, ...all.at(-1)?.[2].desk, ...more, act } }]], [])
 
 export const tourOf = (world: World): readonly Stop[] => {
   const { [world]: its } = WORLDS

@@ -1,4 +1,4 @@
-export type Act = 'think' | 'read' | 'edit' | 'command' | 'web' | 'reply' | 'compact' | 'done' | 'idle' | 'stuck'
+export type Act = 'think' | 'read' | 'edit' | 'command' | 'web' | 'reply' | 'compact' | 'ask' | 'done' | 'idle' | 'stuck'
 export type World = 'ship' | 'desk' | 'cave' | 'painter' | 'farm' | 'space' | 'detective' | 'wizard' | 'kitchen' | 'train' | 'orchestra'
 /** Which worlds may come: those that are off, which is kept for all sessions, and the order they come in, or the one that is pinned, which every session has for itself. Without an order it is any that is on. With one, it doesn't matter what is off. */
 export type Choice = { off: readonly World[]; order: readonly World[] }

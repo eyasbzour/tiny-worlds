@@ -211,3 +211,21 @@ test('draws the same in the desktop app, with boxes, and answers there without a
 
   expect(await $.command.run({ command: 'world', args: 'list', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })).toMatchObject({ text: `${NAMES.join(', ')} (now).\nMixed at random, one per message.` })
 })
+
+test('stands on a question with one of his own, in few enough rows, and only where there is room', async ($, on) => {
+  mock.clock(on, { now: 1 })
+  mock.env(on, {})
+  const asked = { plugin: 'tiny-worlds', surface: 'terminal', component: 'AskUserQuestion', requestId: 'q' } as const
+  const props = { tool: 'AskUserQuestion', questions: [] }
+  const roomy = await $.ui.mount({ ...asked, props, viewport: { columns: 120, rows: 40, isFullscreen: true } })
+  expect((await roomy.find({ type: 'Client' }))?.props.props).toMatchObject({ act: 'ask', rows: 7 })
+  for (let k = 0; k < 10; k++) await roomy.advance(100)
+  // Too many rows, or any size, and Claude Code would put a warning here in his place
+  expect((await roomy.findAll({ type: 'Text', in: 'over' })).some(({ props }) => props.color !== undefined)).toBe(true)
+  await roomy.unmount()
+  for (const viewport of [{ columns: 120, rows: 20, isFullscreen: true }, { columns: 120, rows: 40, isFullscreen: false }]) {
+    const other = await $.ui.mount({ ...asked, props, viewport })
+    expect(await other.find({ type: 'Client' })).toBeUndefined()
+    await other.unmount()
+  }
+})

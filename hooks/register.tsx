@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register, RenderViewport } from 'claude-code'
 
 import type { Act, Choice, Scene } from '../types'
 import { choose, isWorld, list, NAMES, offOf, tell, worldFor } from './choice'
@@ -20,14 +20,17 @@ const order = atom({ plugin: 'tiny-worlds', key: 'order' } as const, [])
 const TIRED_FROM = 85
 /** Free columns between the picture and the right edge of the window. */
 const FROM_RIGHT = 1
+/** How high the picture is over a question, and how high the window has to be for it, in rows. */
+const OVER = 7, ROOMY = 28
 /** The message box's line and the row for notices above it. Anything over those has to be asked for. */
 const LOWEST = 2
 
 /** Housekeeping that shows nothing worth acting out. */
-const QUIET = /^Todo|^Task(Create|Update|List|Get)$|^(AskUserQuestion|EnterPlanMode|ExitPlanMode)$/
+const QUIET = /^Todo|^Task(Create|Update|List|Get)$|^EnterPlanMode$/
 /** Those that start an agent. He writes out what it is to do. */
 const STARTS = /^(Agent|Task|Workflow)$/
 const KINDS: readonly (readonly [RegExp, Act])[] = [
+  [/^(AskUserQuestion|ExitPlanMode)$/, 'ask'],
   [/^(Edit|MultiEdit|Write|NotebookEdit)$/, 'edit'],
   [/^Web|browser|chrome/i, 'web'],
   [/^(Agent|Task|Workflow)$|SendMessage$|send_message/, 'reply'],
@@ -90,6 +93,12 @@ const play = ($: EngineInterface, mine: number, stops: readonly Stop[], i = 0): 
   if (stop !== undefined) $.clock.after(stop.ms, () => play($, mine, stops, i + 1))
 }
 
+/** Only Windows Terminal is known to come with a font that has the finer blocks. */
+const hasFine = async ($: EngineInterface): Promise<boolean> => (await $.env.get('WT_SESSION').catch(() => undefined)) !== undefined
+
+/** Whether there is room for him over a question. */
+const hasRoom = (viewport: RenderViewport | undefined): boolean => viewport?.isFullscreen === true && viewport.rows >= ROOMY && viewport.columns >= COLUMNS + FROM_RIGHT
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'world', description: `Choose the tiny worlds. /world ship takes a look there, /world pin ship stays there in this session, /world order ship farm goes through them, /world random mixes them, /world only, off or on with names says which may come in all sessions, /world list names them all, /world off and on hides and shows him. There are ${NAMES.join(', ')}.`, argumentHint: '[name | pin | order | random | only | off | on | list]', immediate: true }).catch(() => undefined)
@@ -126,7 +135,11 @@ export const register: Register = on => {
   on('turn.step', async function* ($, e, next) {
     // Whether all that is left to wait for is an agent
     let isStarting = false
-    if (e.agentId === undefined) waits(false)
+    if (e.agentId === undefined) {
+      waits(false)
+      // Whatever he asked has been answered
+      if (act === 'ask') show($, 'think')
+    }
     for await (const piece of next(e)) {
       if (e.agentId === undefined) {
         if (piece.kind !== 'engine' && missed(false)) change($, {})
@@ -267,12 +280,7 @@ export const register: Register = on => {
     // In a terminal he stands in the message box's own line, and in the app on its edge
     const [width, height, below] = isApp ? [APP_COLUMNS, APP_ROWS, 0] : [COLUMNS, Math.min(ROWS, floatRows + LOWEST), LOWEST]
     if (floatColumns < width + FROM_RIGHT || (await read($, isHidden))) return next(e)
-    const props = {
-      ...((await read($, tour)) ?? (await read($, scene))),
-      isApp,
-      // Only Windows Terminal is known to come with a font that has the finer blocks.
-      isFine: (await $.env.get('WT_SESSION').catch(() => undefined)) !== undefined,
-    }
+    const props = { ...((await read($, tour)) ?? (await read($, scene))), isApp, isFine: await hasFine($) }
     const { Box, Client } = $.ui.resolve(e)
 
     return (
@@ -283,4 +291,21 @@ export const register: Register = on => {
       </Box>
     )
   })
+
+  // In a terminal a question takes the place of the message box, and he would be gone just when he has something to ask. So he stands on it.
+  on('ui.render', { component: 'AskUserQuestion' }, async ($, e, next) => {
+    const its = await next(e)
+    if (e.surface !== 'terminal' || !hasRoom(e.viewport) || (await read($, isHidden))) return its
+    const { Box, Client } = $.ui.resolve(e)
+
+    return (
+      <Box flexDirection="column">
+        <Box justifyContent="flex-end" paddingRight={FROM_RIGHT}>
+          <Client key="over" module="./stage.tsx" props={{ ...(await read($, scene)), act: 'ask', isFine: await hasFine($), rows: OVER }} />
+        </Box>
+        {its}
+      </Box>
+    )
+  })
+  // When he needs permission nothing may be drawn but in rows the chat leaves free. Mostly there are none, and then Claude Code says that something is missing.
 }

@@ -8,11 +8,11 @@ import { APP_COLUMNS, APP_ROWS, asInTerminal, tilesOf } from './tiles'
 import type { Tiles } from './tiles'
 import { WORLDS } from './worlds'
 import { SURPRISES } from './worlds/surprises'
-import { FLIES, perform, ROOM, STAYS } from './worlds/play'
+import { FLIES, isBare, perform, ROOM, STAYS } from './worlds/play'
 import type { Helper } from './worlds/play'
 
-/** `isFine` is whether the terminal's font has the finer blocks, and `isApp` whether this is the desktop app and no terminal at all. */
-type Props = Scene & { isFine: boolean; isApp?: boolean }
+/** `isFine` is whether the terminal's font has the finer blocks, and `isApp` whether this is the desktop app and no terminal at all. Over a question, where the message box isn't there, the picture is `rows` high and ends above the line. */
+type Props = Scene & { isFine: boolean; isApp?: boolean; rows?: number }
 /** Rows of characters for a terminal, or boxes for the app. */
 type Picture = Run[][] | Tiles
 /** How long he is pleased with a finished response, in seconds, before he rests. */
@@ -46,7 +46,7 @@ const started = new WeakSet<object>()
 const towards = (from: number, to: number, step: number): number => from + Math.max(-step, Math.min(step, to - from))
 
 /** How many rows of characters the picture has. For the app it is made as for a terminal with room for all of it. */
-const rowsOf = ({ isApp }: Props, rows: number): number => (isApp === true ? ROWS : rows)
+const rowsOf = ({ isApp, rows: own }: Props, rows: number): number => (isApp === true ? ROWS : own !== undefined ? own + 1 : rows)
 
 /** What he is to act out. Without a connection, nothing else matters. */
 const actOf = ({ act, desk }: Props): Act => (desk?.act === 'stuck' ? 'stuck' : act)
@@ -62,7 +62,7 @@ const follow = (life: Life): void => {
   if (ducksAt !== undefined && !hasDucked) return
   // Nothing holds him back from resting
   if (!hasDucked && (wanted === act || (shown < LEAST && act !== 'idle' && wanted !== 'idle'))) return
-  if (!hasDucked && !(WORLDS[life.world].bare.includes(act) && WORLDS[life.world].bare.includes(wanted))) {
+  if (!hasDucked && !(isBare(WORLDS[life.world], act) && isBare(WORLDS[life.world], wanted))) {
     life.ducksAt = now
     return
   }
@@ -155,7 +155,10 @@ const paint = ({ now, props, act, was, actAt, ducksAt, hasDucked, crew, cameAt, 
     canvas.keep(ROWS - 1 - rise - free)
   }
 
-  return props.isApp === true ? tilesOf(canvas) : cells(canvas, props.isFine, rows)
+  if (props.isApp === true) return tilesOf(canvas)
+  const all = cells(canvas, props.isFine, rows)
+
+  return props.rows === undefined ? all : all.slice(0, -1)
 }
 
 const Stage: ClientModule<Props, Picture> = (given, surface) => {
@@ -226,14 +229,21 @@ const Stage: ClientModule<Props, Picture> = (given, surface) => {
       </Box>
     )
   }
+  const rows = picture.map(row => row.map(({ text, ...colors }) => <Text {...colors}>{text}</Text>))
+  // Over a question Claude Code allows no sizes, and only a few rows, where every text that is not in another one counts as a row
+  if (props.rows !== undefined) {
+    return (
+      <Box flexDirection="column">
+        {rows.map(row => (
+          <Text>{row}</Text>
+        ))}
+      </Box>
+    )
+  }
   return (
     <Box flexDirection="column" width={COLUMNS}>
-      {picture.map(row => (
-        <Box height={1}>
-          {row.map(({ text, ...colors }) => (
-            <Text {...colors}>{text}</Text>
-          ))}
-        </Box>
+      {rows.map(row => (
+        <Box height={1}>{row}</Box>
       ))}
     </Box>
   )

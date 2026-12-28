@@ -70,11 +70,14 @@ Each world has its own way of showing the same things. Editing is painting a pic
 ## What he reacts to
 
 - Thinking, reading, editing, running a command, browsing the web, writing a reply and compacting each have a scene.
+- When Claude asks you a question, he stands on it with a big question mark and waves until you answer.
 - Subagents show up as little helpers next to him. You can see which ones finish and which ones fail.
 - When commands keep failing, things start to go wrong around him.
 - When requests to Claude don't get through, he tries to fix the connection.
 - From 85% of your 5-hour limit he is worn out.
 - If you leave him alone for a while he gets bored and finds something to do, and later falls asleep.
+
+![Clawd on the ship, waving above a question from Claude](docs/asks.png)
 
 He stands on top of notices and queued messages. If there is no room for him, he hides until there is.
 
@@ -83,7 +86,8 @@ He stands on top of notices and queued messages. If there is no room for him, he
 - I have only used it in Windows Terminal on Windows 11, with Claude Code 2.1.358. In other terminals it draws with coarser blocks, because their fonts may lack the fine ones.
 - The desktop app is new in 0.9.0. So far I have only tested the drawing with Claude Code's own test tools, so please open an issue if something looks off.
 - Thin lines across Clawd in a terminal come from the font size. A character is often an odd number of pixels high, so the edges between rows get blended. Zooming in or out a step can change that.
-- The subagent scenes have been tested with simulated subagents, not yet with real ones.
+- He is gone while Claude asks for permission to run something. Claude Code hides the message box then, and mods can only draw there when the chat leaves room.
+- Above a question he only shows up in a terminal window with at least 28 rows.
 
 ## Working on it
 

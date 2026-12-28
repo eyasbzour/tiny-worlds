@@ -36,6 +36,7 @@ const post = (mail: Omit<Mail, 'id'>): void => {
 }
 const deskAct = (act: Act): DeskAct => {
   if (act === 'compact') return 'compact'
+  if (act === 'ask') return 'pause'
   if (misses >= HICCUPS) return 'stuck'
   if (working.size > 0 && (isWaiting || act === 'done' || act === 'idle')) return 'team'
   if (act === 'idle') return wasCut && isAtDesk ? 'pause' : 'idle'

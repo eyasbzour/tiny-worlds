@@ -100,6 +100,13 @@ export const jumps = (t: number): Partial<Pose> => {
 
 /** Close to the limit he does this, or the party, where he would have been thinking. */
 const collapsed: Play = { pose: () => ({ squash: 3, left: -1, right: -1 }), eyes: () => 'shut', draw: (c, { s }) => zzz(c, s) }
+/** He needs an answer: he waves and hops until someone looks. It is the same in every world, so that one knows it at once. */
+const MARK: Hat = ['.yyyy.', 'yy..yy', '....yy', '...yy.', '..yy..', '..yy..', '......', '..yy..']
+const mark = (c: Canvas, s: number, x: number, y: number): void => c.sprite(x, y - (Math.floor(s * 1.5) % 2), MARK, INKS)
+const asks: Play = {
+  pose: t => ({ ...hop(t % 4, 2.6, 0.4, 3), right: t % 4 < 2.4 ? 4 + 2 * Math.sin(t * 9) : 2 }),
+  draw: (c, { s }) => mark(c, s, HIM + 16, -7),
+}
 /** Seconds for one line of writing. After three of them the sheet is full, and stays for a moment before the next. */
 const WRITES = 1.2
 export const writing = (t: number): Partial<Pose> => ({ x: 1, right: 3 - (Math.floor(t / WRITES) % 4) + (Math.floor(t * 6) % 2) * 0.6 })
@@ -180,7 +187,8 @@ type Thing = { rows: readonly string[]; inks: Readonly<Record<string, string>> }
 type Drawn = { bare: readonly Act[]; from: number; left: number; apart: number; step: (scene: Scene, isStill: boolean) => void; leave: () => void; scene: (c: Canvas, moment: Moment) => void; goal?: undefined }
 export type World = Drawn | Acted
 type Acted = {
-  plays: Readonly<Record<Act, Play>>
+  /** What he does in each act. When he waits for an answer, that is the same everywhere. */
+  plays: Readonly<Record<Exclude<Act, 'ask'>, Play>>
   /** How he turns up, what he does if he thinks for long, and what he does when he is bored. */
   arrives: Bit
   broods: Bit
@@ -230,7 +238,10 @@ const bitOf = ({ arrives, broods, bored }: Acted, { act, isTired, seed, show, si
   return age + EVERY < ASLEEP ? at(bored[(n + seed) % bored.length], t) : undefined
 }
 /** What he does the rest of the time. The world goes by `seed` too, every other one, so this takes its turns over two. */
-const playOf = ({ plays }: Acted, act: Act, { isTired, seed }: Scene): Play => (act === 'think' && isTired ? (Math.floor(seed / 2) % 2 === 0 ? party : collapsed) : plays[act])
+const playOf = ({ plays }: Acted, act: Act, { isTired, seed }: Scene): Play => (act === 'think' && isTired ? (Math.floor(seed / 2) % 2 === 0 ? party : collapsed) : act === 'ask' ? asks : plays[act])
+
+/** Whether his hands are empty in this act. */
+export const isBare = ({ bare }: World, act: Act): boolean => act === 'ask' || bare.includes(act)
 
 /** The top left dot of the one at the desk, wherever he is just now. The first row that is wide enough is his head, as nothing else there has his color. */
 const headOf = (c: Canvas): Spot => {
@@ -275,9 +286,13 @@ export const perform = (c: Canvas, world: World, moment: Moment): void => {
     c.dy += Math.round(sunk * SINKS)
     world.scene(c, moment)
     c.dx = LEFT
+    const head = headOf(c)
+    if (act === 'ask') {
+      c.dy = 0
+      mark(c, s, head[0] - LEFT + 3, head[1] - 9)
+    }
     if (surprise === undefined) return
     const { draw, over } = SURPRISES[moment.world]
-    const head = headOf(c)
     drawSurprise(c, world, draw, surprise)
     drawSurprise(c, world, over, surprise, [head[0] - c.dx, head[1] - c.dy - FLOOR])
     return
@@ -295,7 +310,7 @@ export const perform = (c: Canvas, world: World, moment: Moment): void => {
 
   const { dy } = c
   c.dy += down * world.ducks
-  const isChanging = now === undefined && surprise === undefined && world.bare.includes(act) && world.bare.includes(was)
+  const isChanging = now === undefined && surprise === undefined && isBare(world, act) && isBare(world, was)
   const grip = surprise === undefined ? undefined : SURPRISES[moment.world].grabs?.(surprise)
   const wanted = { ...REST, ...(grip?.pose ?? play.pose(t, s)) }
   const pose = isChanging ? blend({ ...REST, ...playOf(world, was, moment).pose(age + 1, s) }, wanted, ease(age, 0, 0.25)) : wanted

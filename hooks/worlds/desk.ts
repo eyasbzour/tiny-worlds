@@ -17,7 +17,7 @@ const ROOM = 2
 /** A moment that says it all, for when nothing may move. */
 const STILL = 18
 
-const ACTS: Readonly<Record<Act, DeskAct>> = { think: 'think', read: 'read', edit: 'code', command: 'command', web: 'web', reply: 'reply', compact: 'compact', done: 'done', idle: 'idle', stuck: 'stuck' }
+const ACTS: Readonly<Record<Act, DeskAct>> = { think: 'think', read: 'read', edit: 'code', command: 'command', web: 'web', reply: 'reply', compact: 'compact', ask: 'pause', done: 'done', idle: 'idle', stuck: 'stuck' }
 
 let live: Live | undefined
 let last: Scene | undefined
