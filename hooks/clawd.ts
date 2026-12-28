@@ -8,7 +8,8 @@ import type { Canvas } from './draw'
 export type Hat = readonly string[]
 const INKS: Readonly<Record<string, string>> = { r: RED, w: PAPER, b: NAVY, y: GOLD, g: GRAY, p: PURPLE, d: DARK, B: BROWN }
 export const PARTY: Hat = ['.....pp.....', '.....pp.....', '....pppp....', '....pppp....']
-export const HELMET: Hat = ['..yyyyyyyy..', '..yyyyyyyy..', 'yyyyyyyyyyww', 'yyyyyyyyyyww']
+/** A miner's, with its lamp in front. */
+export const HELMET: Hat = ['...yyyyyy...', '.yyyyyyyyyy.', '.yyywwwwyyy.', '.yyywwwwyyy.', 'yyyyyyyyyyyy', 'yyyyyyyyyyyy']
 export const BERET: Hat = ['.....rr.....', '..rrrrrrrr..', 'rrrrrrrrrrrr', 'rrrrrrrrrrrr']
 export const STRAW: Hat = ['....yyyyyyyy....', '....yyyyyyyy....', 'yyyyyyyyyyyyyyyy', 'yyyyyyyyyyyyyyyy']
 /** With a red light on top. */

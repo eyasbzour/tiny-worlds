@@ -112,11 +112,20 @@ const compact: Play = {
   },
 }
 
-const fire = (c: Canvas, s: number): void => {
-  const n = Math.floor(s * 6)
-  c.rect(24, 6 + (n % 2), 4, 4, GOLD)
-  c.rect(24 + 2 * (n % 2), 4 + (n % 3), 2, 4, RED)
-  c.rect(22, 10, 8, 2, WOOD)
+/** Flames that lick this way and that, red around gold. */
+const FLAMES = [
+  ['...r....', '...rr...', '..rrr...', '..rrrr..', '.rrrrrr.', '.rrryrr.', 'rrryyrrr', 'rryyyyrr', 'rryyyyrr', 'rryyyyrr'],
+  ['.....r..', '....rr..', '.r.rrr..', '.rrrrr..', '.rrrrrr.', 'rrrryrr.', 'rrryyrrr', 'rryyyyrr', 'rryyyyrr', 'rryyyyrr'],
+  ['........', '..r.....', '..rr..r.', '.rrrr.r.', '.rrrrrr.', '.rryrrrr', 'rrryyrrr', 'rryyyyrr', 'rryyyyrr', 'rryyyyrr'],
+] as const
+/** A campfire. Under something to toast it burns low. */
+const fire = (c: Canvas, s: number, isLow = false): void => {
+  const flames: readonly string[] = FLAMES[[0, 1, 2, 1][Math.floor(s * 6) % 4] ?? 0] ?? FLAMES[0]
+  c.sprite(24, isLow ? 4 : 0, isLow ? flames.slice(4) : flames, INKS)
+  // A spark now and then
+  const p = (s * 0.7) % 1
+  if (!isLow && p < 0.5) c.rect(26 + 4 * (Math.floor(s * 0.7) % 2), Math.round(-3 - 12 * p), 1, 1, GOLD)
+  c.rect(23, 10, 10, 2, WOOD)
 }
 const idle = rests(s => ({ x: Math.sin(s * 0.5) > 0 ? 1 : 0 }), (c, { s }) => fire(c, s))
 
@@ -159,18 +168,23 @@ const broods: Bit = {
 /** A marshmallow over the fire. */
 const toast: Bit = {
   lasts: 5.5,
-  pose: t => ({ x: 1, right: t < 4 ? 1 : 3 }),
+  pose: () => ({ x: 1, right: 3 }),
   eyes: t => (t > 4 ? 'happy' : 'open'),
   draw: (c, { t, s, him: { hand: [x, y] } }) => {
-    fire(c, s)
-    c.rect(x + 2, y, 4, 1, WOOD)
-    if (t < 4.6) c.rect(x + 4, y - 2, 4, 3, t < 2 ? PAPER : t < 3.2 ? SAND : RIM)
-    if (t > 2.4 && t < 4) c.rect(x + 5, y - 5 - (Math.floor(t * 5) % 3), 1, 2, PALE)
+    fire(c, s, true)
+    c.rect(x + 2, y, 6, 1, WOOD)
+    if (t < 4.6) c.rect(x + 6, y - 2, 4, 3, t < 2 ? PAPER : t < 3.2 ? SAND : RIM)
+    if (t > 2.4 && t < 4) c.rect(x + 7, y - 5 - (Math.floor(t * 5) % 3), 1, 2, PALE)
   },
 }
 
 // ---- The cave ----
 
+/** With its flame, which flickers. */
+const LANTERN = [
+  ['..gg..', '..gg..', '.gggg.', 'gggggg', 'gyyyyg', 'gyppyg', 'gyppyg', 'gyyyyg', 'gggggg', '.gggg.'],
+  ['..gg..', '..gg..', '.gggg.', 'gggggg', 'gyyyyg', 'gyyyyg', 'gyppyg', 'gyyyyg', 'gggggg', '.gggg.'],
+] as const
 const CHEST = ['..y.yy.y....', '.yyyyyyyyyy.', '.yyyyyyyyyy.', 'wwwwwwwwwwww', 'wwwwwyywwwww', 'wwwwwyywwwww', 'dddddddddddd', 'wwwwwwwwwwww', 'wwwwwwwwwwww']
 
 export const cave: World = {
@@ -196,11 +210,10 @@ export const cave: World = {
   // A lantern on a cord from the rock above. Pebbles come down when commands keep failing.
   behind: (c, { act, storm, s }) => {
     for (let i = 0; i < storm * 2; i++) c.rect([22, 2, 32, 12, 26, 8][i] ?? 0, -12 + ((s * 26 + i * 9) % 24), 2, 2, LIGHT)
-    c.rect(-6, -8, 12, 4, STONE)
-    c.rect(-4, -4, 8, 2, STONE)
-    c.rect(-1, -2, 1, 4, LINE)
-    c.rect(-2, 2, 4, 2, GRAY)
-    c.rect(-2, 4, 4, 4, act === 'stuck' ? (s % 3 < 0.2 ? RIM : SHADE) : Math.floor(s * 5) % 9 === 0 ? RIM : GOLD)
+    c.rect(-6, -12, 10, 2, STONE)
+    c.rect(-4, -10, 6, 2, STONE)
+    const isOut = act === 'stuck' && s % 3 > 0.2
+    c.sprite(-4, -8, LANTERN[Math.floor(s * 5) % 9 === 0 ? 1 : 0] ?? LANTERN[0], { g: GRAY, y: isOut ? SHADE : GOLD, p: isOut ? SHADE : PAPER })
   },
   helper: digger,
   // A chest full of gold
