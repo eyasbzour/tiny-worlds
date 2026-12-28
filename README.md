@@ -51,7 +51,7 @@ Each world has its own way of showing the same things. Editing is painting a pic
 | `detective` | a detective | the thief, behind his back |
 | `wizard` | a wizard | a dragon |
 | `kitchen` | a chef | a mouse after the cheese |
-| `train` | a train driver | a turtle on a balloon |
+| `train` | a train conductor | a turtle on a balloon |
 | `orchestra` | a conductor | an opera singer |
 
 ![The surprise visitor of each world](docs/surprises.gif)

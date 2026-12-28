@@ -170,12 +170,9 @@ export const astronaut: Little = (c, x, y, i, s, mood) => {
   c.rect(left + 2, feet - 11 - hopOf(mood), 6, 2, PAPER)
   c.rect(left + 2, feet - 3, 6, 3, coatOf(i))
 }
-/** In a wagon, which rolls off if things go wrong. */
-export const passenger: Little = (c, x, y, i, s, mood) => {
-  const isLoose = mood.how === 'failed'
-  const left = x - (isLoose ? 2 * Math.floor(mood.t * mood.t * 2) : 0)
-  head(c, left, y - 4, i, s, mood)
-  c.rect(left, y - 7, RING, 5, coatOf(i))
-  for (const wheel of [1, 7]) c.rect(left + wheel, y - 2, 2, 2, GRAY)
-  if (!isLoose) c.rect(left + RING, y - 4, 2, 1, LINE)
-}
+/** Behind a suitcase, which bursts open if things go wrong. */
+export const passenger = behind((c, x, y, color, { how }) => {
+  c.rect(x, y - 6, RING, 6, how === 'failed' ? BROWN : color)
+  if (how === 'failed') for (const [dx, up, what] of [[0, 8, PAPER], [6, 7, MINT], [8, 9, GOLD]] as const) c.rect(x + dx, y - up, 2, 2, what)
+  else for (const dx of [2, 6]) c.rect(x + dx, y - 6, 2, 2, GOLD)
+}, () => BROWN)

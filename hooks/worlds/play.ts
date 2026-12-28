@@ -190,6 +190,8 @@ type Acted = {
   leftOn: (c: Canvas, s: number) => void
   /** Its left side, in dots. The helpers are to the left of that. */
   from: number
+  /** How much further to the left something of his reaches, above the helpers. */
+  wide?: number
   /** The acts in which his hands are empty. For any other he ducks first, and comes up with what he needs. */
   bare: readonly Act[]
   /** How many dots he has to duck to be out of sight. */
@@ -197,10 +199,8 @@ type Acted = {
   /** What he always wears here. Anywhere else it is another hat with each message. */
   hat?: Hat
   behind: (c: Canvas, moment: Moment) => void
-  /** What he stands in, if that isn't the message box's line itself. */
+  /** What he stands in, down into the message box's line. Without it he stands on that himself. */
   front?: (c: Canvas, moment: Moment) => void
-  /** Where what he is on ends, if that goes into the message box's line and he doesn't stand on it himself. */
-  bottom?: number
   /** How he stands when nothing else is asked of him, such as with a hand on something. */
   rest?: (s: number) => Partial<Pose>
   /** One of the helpers. Where he stands on the line itself, that hides the last two dots of it. */
@@ -236,14 +236,14 @@ const playOf = ({ plays }: Acted, act: Act, { isTired, seed }: Scene): Play => (
 const drawSurprise = (c: Canvas, world: World, { surprise, world: name }: Moment): void => {
   if (surprise === undefined) return
   const { dy } = c
-  c.dy += 'scene' in world ? WATER - 2 : world.bottom ?? DECK
+  c.dy += 'scene' in world ? WATER - 2 : world.front === undefined ? DECK : WATER
   SURPRISES[name].draw(c, surprise)
   c.dy = dy
 }
 /** The helpers are behind him. Each comes up from the line once it has what he sends it, and goes back down when its work is over. */
-const drawCrew = (c: Canvas, { from, bottom, helper, sends, prize }: Acted, { crew, s }: Moment): void => {
+const drawCrew = (c: Canvas, { from, front, helper, sends, prize }: Acted, { crew, s }: Moment): void => {
   const { dy } = c
-  const ground = bottom ?? DECK + 2
+  const ground = front === undefined ? DECK + 2 : WATER
   for (const { id, place, age, how, t } of crew) {
     const x = from - (RING + 2) * (place + 1)
     if (age > 0 && age < FLIES) {
@@ -278,8 +278,8 @@ export const perform = (c: Canvas, world: World, moment: Moment): void => {
   c.dx = LEFT - aside
   c.dy = TOP - lift
   // On top of something else there is no line to float in, so then only whole rows show
-  c.floor = c.dy + (lift > 0 || world.bottom === undefined ? WATER - 2 : WATER)
-  c.dy += Math.round(sunk * (TOP + WATER - 12)) + (world.bottom === undefined ? WATER - 2 - DECK : WATER - world.bottom)
+  c.floor = c.dy + (lift > 0 || world.front === undefined ? WATER - 2 : WATER)
+  c.dy += Math.round(sunk * (TOP + WATER - 12)) + (world.front === undefined ? WATER - 2 - DECK : 0)
   world.behind(c, moment)
   drawSurprise(c, world, moment)
 

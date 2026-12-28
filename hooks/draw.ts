@@ -46,7 +46,7 @@ export class Canvas {
   }
 
   disc(x: number, y: number, r: number, color: Dot): void {
-    for (let j = -Math.ceil(r); j <= r; j++) for (let i = -Math.ceil(r); i <= r; i++) if (i * i + j * j <= r * r + 0.5) this.dot(x + i, y + j, color)
+    for (let j = -Math.ceil(r); j <= r; j++) for (let i = -Math.ceil(r); i <= r; i++) if (i * i + j * j <= r * (r + 0.8)) this.dot(x + i, y + j, color)
   }
 
   /** One letter in the character that the dot at `x` and `y` is in. */

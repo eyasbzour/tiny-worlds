@@ -1,12 +1,10 @@
 import { CAP, passenger } from '../clawd'
-import { BLUE, DARK, GOLD, GRAY, GREEN, INK, LINE, PALE, PAPER, RED, RIM, WOOD } from '../draw'
+import { BLUE, BROWN, DARK, GOLD, GRAY, GREEN, INK, LINE, PALE, PAPER, RED, RIM, WOOD } from '../draw'
 import type { Canvas } from '../draw'
-import { ASLEEP, cheers, DECK, HIM, INKS, jumps, pileAt, puffs, rests, track, WATER } from './play'
+import { ASLEEP, cheers, DECK, HIM, INKS, jumps, pileAt, puffs, rests, track } from './play'
 import type { Moment, Play, World } from './play'
 
-/** The top of the chimney. */
-const CHIMNEY = [32, 2] as const
-const NIGHT = '#2c3a66'
+const NIGHT = '#2c3a66', HILLS = '#24504a'
 
 // ---- What he does ----
 
@@ -35,66 +33,56 @@ const readAct: Play = {
       c.rect(24, -5 + i * 2, isTurning ? 1 : 3 + ((n * 2 + i) % 4), 1, GOLD)
       c.rect(32, -5 + i * 2, 2, 1, isTurning ? GRAY : n % 3 === i ? RED : PALE)
     }
-    c.rect(28, 2, 2, 8, GRAY)
+    for (const x of [24, 32]) c.rect(x, -11, 2, 4, GRAY)
   },
 }
 
-/** Seconds for one shovel of coal. */
-const SHOVEL = 1.3
+/** Seconds from one hole in a ticket to the next, when in that he makes it, and how many a ticket gets. */
+const PUNCH = 0.9, BITES = 0.45, HOLES = 3
 const edit: Play = {
-  pose: t => ({ x: 1, right: track(t % SHOVEL, [0, -2], [0.4, 1], [0.6, 1], [SHOVEL, -2]), lean: t % SHOVEL > 0.35 && t % SHOVEL < 0.7 ? 2 : 0 }),
+  pose: t => ({ x: 1, right: track(t % PUNCH, [0, 3], [BITES, 1], [BITES + 0.2, 1], [PUNCH, 3]) }),
   draw: (c, { t, him: { hand: [x, y] } }) => {
-    const p = t % SHOVEL
-    const isHot = p > 0.55 && p < 1
-    // The fire
-    c.rect(28, 3, 8, 7, GRAY)
-    c.rect(29, 5, 5, 5, isHot ? GOLD : RED)
-    c.rect(30 + (Math.floor(t * 7) % 2), 7, 2, 3, isHot ? RED : GOLD)
-    c.line(x, y + 1, x + 4, y, WOOD)
-    c.rect(x + 4, y - 1, 3, 2, LINE)
-    if (p < 0.5) c.rect(x + 4, y - 2, 3, 1, DARK)
-    if (isHot) for (const dx of [0, 3]) c.rect(28 + dx, 2 - Math.round((p - 0.55) * 8), 1, 1, GOLD)
+    const [n, p] = [Math.floor(t / PUNCH) % (HOLES + 1), t % PUNCH]
+    // The last one goes up and away, and the next one comes
+    const isNew = n === HOLES
+    const top = 4 - (isNew ? Math.round(track(p, [0, 0], [0.4, 14])) : 0)
+    if (!isNew || p < 0.4) {
+      c.rect(24, top, 12, 8, GOLD)
+      c.rect(34, top, 2, 8, RED)
+      for (let i = 0; i < HOLES; i++) if (i < n || isNew || (i === n && p > BITES)) c.rect(24 + i * 4, top + 1, 2, 2, INK)
+    }
+    if (isNew) return
+    // The punch, which shuts on it
+    const isShut = p > BITES && p < BITES + 0.2
+    c.rect(x + 2, y - (isShut ? 0 : 1), 4, 1, LINE)
+    c.rect(x + 2, y + (isShut ? 1 : 2), 4, 1, LINE)
+    c.rect(x + 2, y, 1, 2, LINE)
+    if (p > BITES) c.rect(25 + n * 4, 12 - Math.round(6 * (1 - (p - BITES) / (PUNCH - BITES))), 1, 1, GOLD)
   },
 }
 
-/** Seconds from one whistle to the next, and when he pulls. */
-const WHISTLE = 3, PULLS = 0.7, STOPS = 1.8
+/** Seconds from one departure to the next, and when he blows his whistle. */
+const LEAVES = 3.4, BLOWS = 1, STOPS = 2.2
 const command: Play = {
-  pose: t => ({ x: 1, right: track(t % WHISTLE, [0, 4], [PULLS, 4], [PULLS + 0.15, 1], [STOPS, 1], [STOPS + 0.2, 4]), squash: track(t % WHISTLE, [PULLS, 0], [PULLS + 0.15, 1], [STOPS, 1], [STOPS + 0.2, 0]) }),
-  eyes: t => (t % WHISTLE > PULLS && t % WHISTLE < STOPS ? 'happy' : 'open'),
+  pose: t => ({ x: 1, right: track(t % LEAVES, [0.3, 0], [0.7, 5], [STOPS + 0.3, 5], [STOPS + 0.8, 0]), squash: track(t % LEAVES, [BLOWS - 0.2, 0], [BLOWS, 1], [STOPS, 1], [STOPS + 0.2, 0]) }),
+  eyes: t => (t % LEAVES > BLOWS && t % LEAVES < STOPS ? 'shut' : 'open'),
   draw: (c, { t, him: { hand: [x, y] } }) => {
-    const p = t % WHISTLE
-    // The cord
-    c.rect(x + 1, -14, 1, y + 14, LINE)
-    c.rect(x, y - 1, 3, 1, RED)
-    if (p < PULLS || p > STOPS + 0.3) return
-    const [left, top] = CHIMNEY
-    const n = Math.floor(t * 10) % 2
-    c.rect(left, top - 6, 2, 6, PAPER)
-    for (const [dx, dy, r] of [[-3, -8, 2], [3, -10, 2], [0, -12, 3]] as const) c.disc(left + dx + n, top + dy, r, PAPER)
+    const p = t % LEAVES
+    // The signal in his hand
+    c.rect(x + 2, y - 3, 2, 6, WOOD)
+    c.disc(x + 3, y - 7, 4, PAPER)
+    c.disc(x + 3, y - 7, 3, p > 0.7 && p < STOPS + 0.4 ? GREEN : RED)
+    if (p < BLOWS || p > STOPS) return
+    c.rect(20, 7, 4, 2, GOLD)
+    const far = 2 * (Math.floor(t * 8) % 2)
+    for (const [dy, long] of [[-3, 2], [0, 4], [3, 2]] as const) c.rect(26 + far, 8 + dy, long, 1, GOLD)
   },
 }
 
-/** What goes by outside. Seconds for each. */
-const PASSES = 1.8
-const OUTSIDE = [
-  ['...GG...', '..GGGG..', '.GGGGGG.', '...ww...'], // a tree
-  ['..rrrr..', '.rrrrrr.', '.pyppyp.', '.pppppp.'], // a house
-  ['p.p.....', 'ppppppp.', '.kppkpp.', '.p.p.p..'], // a cow
-  ['....l...', '..lllll.', '....l...', '....l...'], // a pole
-] as const
+/** He looks out of the window, where there is more to see than usual. */
 const web: Play = {
-  pose: t => ({ x: t % PASSES < 0.9 ? 1 : 0 }),
-  eyes: t => (Math.floor(t / PASSES) % 4 === 2 ? 'happy' : 'open'),
-  draw: (c, { t }) => {
-    c.rect(22, -7, 14, 13, WOOD)
-    c.rect(23, -6, 12, 11, NIGHT)
-    c.rect(32, -5, 2, 2, PAPER)
-    c.rect(23, 4, 12, 1, GREEN)
-    const x = 36 - Math.round(((t % PASSES) / PASSES) * 22)
-    const rows = OUTSIDE[Math.floor(t / PASSES) % OUTSIDE.length] ?? []
-    rows.forEach((row, j) => [...row].forEach((one, i) => INKS[one] !== undefined && x + i >= 23 && x + i < 35 && c.dot(x + i, j, INKS[one])))
-  },
+  pose: s => ({ x: -1, left: 3, lean: -2, right: Math.floor(s / PASSES) % OUTSIDE.length === 2 ? 2 + Math.sin(s * 8) : 0 }),
+  eyes: s => (Math.floor(s / PASSES) % OUTSIDE.length === 2 ? 'happy' : 'open'),
 }
 
 /** By telegraph: dots and dashes, on a strip that gets longer. */
@@ -102,9 +90,11 @@ const DASHES = [1, 3, 1, 1, 3, 3, 1, 3] as const
 const reply: Play = {
   pose: t => ({ x: 1, right: Math.floor(t * 5) % 3 === 0 ? -2 : -1 }),
   draw: (c, { t }) => {
-    c.rect(22, 8, 6, 2, WOOD)
+    c.rect(22, 9, 14, 1, WOOD)
+    for (const at of [23, 34]) c.rect(at, 10, 1, 2, WOOD)
+    c.rect(22, 8, 6, 1, WOOD)
     c.rect(23, Math.floor(t * 5) % 3 === 0 ? 7 : 6, 4, 1, GOLD)
-    c.rect(29, 3, 6, 7, GRAY)
+    c.rect(29, 3, 6, 6, GRAY)
     // It comes out at the top, and moves on with every sign
     c.rect(24, 0, 12, 3, PAPER)
     let x = 34 + ((t * 4) % 4)
@@ -116,23 +106,24 @@ const reply: Play = {
   },
 }
 
-/** The post, which has to fit in. */
+/** His suitcase, which has to shut. */
 const compact: Play = {
   pose: jumps,
   under: (c, t) => {
     const high = pileAt(t)
-    c.rect(HIM - 2, DECK - high, 16, high, RIM)
-    c.rect(HIM + 4, DECK - high, 4, Math.min(2, high), PAPER)
-    c.rect(HIM + 5, DECK - high, 2, 1, RED)
+    c.rect(HIM - 2, DECK - high, 16, high, BROWN)
+    c.rect(HIM - 2, DECK - high, 16, 1, RIM)
+    for (const x of [HIM, HIM + 10]) c.rect(x, DECK - Math.max(1, high - 2), 2, 1, GOLD)
   },
 }
 
-/** Tea. */
-const idle = rests(s => ({ x: 1, right: s % 6 > 4 && s % 6 < 5.2 ? 2 : 0 }), (c, { t, s, him: { hand: [x, y] } }) => {
+/** He holds on to a strap, which swings a little. */
+const swings = (s: number): number => 2 * Math.round(Math.sin(s * 1.1) * 0.8)
+const idle = rests(s => ({ x: 1, right: 7, lean: swings(s) }), (c, { t, s }) => {
   if (t > ASLEEP) return
-  c.rect(x + 2, y - 2, 4, 3, PAPER)
-  c.rect(x + 6, y - 1, 1, 1, PAPER)
-  puffs(c, s * 0.7, [x + 4, y - 5], 6)
+  const x = 20 + swings(s)
+  for (let i = 0; i < 8; i++) c.rect(i < 4 ? 20 : x, -12 + i, 2, 1, LINE)
+  c.sprite(x - 2, -4, ['llllll', 'll..ll', 'll..ll', 'llllll'], INKS)
 })
 
 /** The signal is red, and it stays red. */
@@ -140,7 +131,7 @@ const stuck: Play = {
   pose: t => ({ x: 1, up: t % 0.8 < 0.12 ? 1 : 0, left: -1, right: -1 }),
   eyes: t => (t % 4 > 3.2 ? 'shut' : 'open'),
   draw: (c, { t }) => {
-    c.rect(26, 0, 2, 10, GRAY)
+    c.rect(26, 0, 2, 12, GRAY)
     c.rect(24, -8, 6, 8, INK)
     c.rect(24, -8, 6, 1, GRAY)
     c.rect(24, -1, 6, 1, GRAY)
@@ -152,42 +143,56 @@ const stuck: Play = {
 // ---- The train ----
 
 const isMoving = ({ act }: Moment): boolean => act !== 'done' && act !== 'idle' && act !== 'stuck'
-const engine = (c: Canvas, moment: Moment): void => {
-  const [x, y] = CHIMNEY
-  c.rect(x, y + 1, 2, 8, DARK)
-  c.rect(x - 1, y, 4, 2, GRAY)
-  c.rect(-4, 10, 38, 1, GOLD)
-  c.rect(-4, 11, 38, 4, GREEN)
-  // The boiler with its lamp, and what clears the rails
-  c.rect(28, 8, 6, 3, GREEN)
-  c.rect(28, 8, 1, 7, GOLD)
-  c.rect(34, 9, 2, 3, GOLD)
-  c.rect(34, 12, 1, 6, RED)
-  c.rect(35, 14, 1, 4, RED)
-  c.rect(-4, 15, 38, 1, RED)
-  const at = isMoving(moment) ? Math.floor(moment.s * 8) % 4 : 0
-  for (const wheel of [0, 10, 20, 28]) {
-    c.rect(wheel, WATER - 4, 4, 4, GRAY)
-    // A spoke that goes round
-    c.rect(wheel + ([1, 2, 2, 1][at] ?? 1), WATER - 4 + ([0, 1, 2, 3][at] ?? 0), 1, 1, PAPER)
+/** What goes by outside, and seconds for each. */
+const PASSES = 1.8
+const OUTSIDE = [
+  ['...GG...', '..GGGG..', '.GGGGGG.', '.GGGGGG.', '...ww...', '...ww...', '...ww...'], // a tree
+  ['...rr...', '..rrrr..', '.rrrrrr.', 'rrrrrrrr', '.pppppp.', '.pyppyp.', '.pppppp.'], // a house
+  ['........', 'p.p.....', 'ppp.....', 'pppppppp', '..pppppp', '..p.p..p', '..p.p..p'], // a cow
+  ['...l....', '.lllll..', '...l....', '...l....', '...l....', '...l....', '...l....'], // a pole
+] as const
+/** The glass, and how high the ground outside is. */
+const PANE = { x: -10, y: -10, wide: 14, high: 10 } as const, GROUND = -2
+const view = (c: Canvas, { act, age, s, storm }: Moment, isMoving: boolean): void => {
+  const { x, y, wide, high } = PANE
+  c.rect(x - 2, y - 2, wide + 4, high + 4, WOOD)
+  c.rect(x, y, wide, high, NIGHT)
+  c.rect(x + 2, y + 2, 2, 2, PAPER)
+  const inside = (at: number, up: number, color: string): void => { if (at >= x && at < x + wide) c.dot(at, up, color) }
+  // Hills, which go by slowly
+  const far = isMoving ? s * 3 : 0
+  for (let i = 0; i < wide; i++) {
+    const hill = Math.round(1 + Math.sin((i + far) * 0.35))
+    c.rect(x + i, GROUND - hill, 1, y + high - GROUND + hill, HILLS)
   }
+  // Up close there is mostly a pole now and then
+  const t = act === 'web' ? age : s
+  const thing = act === 'web' ? OUTSIDE[Math.floor(t / PASSES) % OUTSIDE.length] : OUTSIDE[3]
+  const at = x + wide - 2 * Math.round((((t % PASSES) / PASSES) * (wide + 8)) / 2)
+  if (isMoving) thing?.forEach((row, j) => [...row].forEach((one, i) => INKS[one] !== undefined && inside(at + i, y + 2 + j, INKS[one])))
+  // Rain when commands keep failing
+  for (let i = 0; i < storm * 3; i++) {
+    const p = (s * 1.6 + i * 0.37) % 1
+    inside(x + ((i * 5) % wide), y + Math.floor(p * (high - 1)), BLUE)
+  }
+  c.rect(x - 4, y + high + 2, wide + 8, 1, RIM)
 }
-const RING_OF_SMOKE = ['.pppp.', 'pp..pp', 'pp..pp', '.pppp.'], HEART = ['pp..pp', 'pppppp', '.pppp.', '..pp..'], STAR = ['..pp..', 'pppppp', '.pppp.', 'pp..pp']
 const COW = ['p......p', 'pppppppp', 'pkppppkp', 'pppppppp', '.rrrrrr.', '.rkrrkr.']
 
 export const train: World = {
   plays: { think, read: readAct, edit, command, web, reply, compact, done: cheers(0.4), idle, stuck },
   bare: [],
   ducks: 16,
-  from: -4,
+  from: -6,
+  wide: 8,
   hat: CAP,
   // He nearly misses it
   arrives: {
     lasts: 3,
-    pose: t => ({ lean: 2 * Math.round(track(t, [0, -46], [1.7, -18], [2.3, 0]) / 2), up: t < 1.7 ? -4 + (Math.floor(t * 9) % 2) : track(t, [1.7, -3], [2, 7], [2.3, 0]), squash: track(t, [2.3, 0], [2.4, 2], [2.7, 0]), left: t < 2.3 ? 2 : 0, right: t < 2.3 ? 3 : 0, x: 1 }),
+    pose: t => ({ lean: 2 * Math.round(track(t, [0, -46], [1.7, -18], [2.3, 0]) / 2), up: t < 1.7 ? Math.floor(t * 9) % 2 : track(t, [1.7, 0], [2, 7], [2.3, 0]), squash: track(t, [2.3, 0], [2.4, 2], [2.7, 0]), left: t < 2.3 ? 2 : 0, right: t < 2.3 ? 3 : 0, x: 1 }),
     eyes: t => (t > 2.4 ? 'happy' : 'open'),
   },
-  // He counts the wagons, and has to start again
+  // He counts the passengers, and has to start again
   broods: {
     lasts: 6,
     pose: t => ({ x: t % 3 < 2.2 ? -1 : 1, left: Math.floor(t * 1.4) % 2 === 0 ? 3 : 1, right: t % 3 > 2.2 ? 3 : 0 }),
@@ -195,14 +200,16 @@ export const train: World = {
     draw: (c, { t, him: { top } }) => c.letter(HIM + 5, top - 3, t % 3 < 2.2 ? `${1 + Math.floor((t % 3) / 0.72)}` : '?', LINE),
   },
   bored: [
-    // The things that can be done with smoke
+    // Tea, which won't keep still
     {
       lasts: 6,
-      pose: t => ({ x: 1, right: t % 2 < 0.3 ? 3 : 1 }),
-      eyes: t => (t > 4.4 ? 'happy' : 'open'),
-      draw: (c, { t }) => {
-        const p = t % 2
-        c.sprite(30, Math.round(CHIMNEY[1] - 3 - p * 8), [RING_OF_SMOKE, STAR, HEART][Math.floor(t / 2)] ?? HEART, INKS)
+      pose: t => ({ x: 1, right: t > 3.6 && t < 4.8 ? 3 : 1 + (Math.floor(t * 6) % 2) }),
+      eyes: t => (t > 3.6 && t < 5.4 ? 'happy' : 'open'),
+      draw: (c, { t, s, him: { hand: [x, y] } }) => {
+        c.rect(x + 2, y - 2, 4, 3, PAPER)
+        c.rect(x + 6, y - 1, 1, 1, PAPER)
+        if (t < 3.6 && Math.floor(t * 6) % 3 === 0) c.rect(x + 7, y - 4, 1, 1, RIM)
+        puffs(c, s * 0.7, [x + 4, y - 5], 6)
       },
     },
     // Someone without a ticket
@@ -211,43 +218,35 @@ export const train: World = {
       pose: t => ({ x: t > 1 ? 1 : 0, up: t > 1 && t < 1.2 ? 2 : 0, right: t > 3 && t < 4.4 ? 1 + Math.sin(t * 8) : 0 }),
       eyes: t => (t > 3 ? 'happy' : 'open'),
       draw: (c, { t }) => {
-        const y = Math.round(track(t, [0.5, 14], [1.1, 4], [4.6, 4], [5.1, 14]))
+        const y = Math.round(track(t, [0.5, 12], [1.1, 2], [4.6, 2], [5.1, 12]))
         c.sprite(23, y, COW, { ...INKS, r: RIM })
         if (Math.floor(t * 4) % 2 === 0) c.rect(26, y + 5, 2, 1, WOOD)
+        // The seat it is behind
+        c.rect(22, 8, 10, 4, RED)
+        c.rect(22, 8, 10, 1, WOOD)
       },
     },
   ],
   // The kettle is on
   leftOn: (c, s) => {
-    c.rect(24, 5, 6, 5, RED)
+    c.rect(25, 10, 6, 2, GRAY)
+    c.rect(24, 5, 8, 5, RED)
     c.rect(22, 6, 2, 1, RED)
-    c.rect(26, 4, 2, 1, GOLD)
+    c.rect(27, 4, 2, 1, GOLD)
     puffs(c, s, [22, 2], 7)
   },
   // A ticket
   sends: { rows: ['yyyyyyyy', 'yykyyyky', 'yykyyyyy', 'yyyyyyyy'], inks: INKS },
   prize: { rows: ['GGGGGw', 'GGGGGw', 'GGGGGw', '.....w'], inks: INKS },
-  behind: (c, moment) => {
-    c.rect(-4, 9, 36, 3, DARK)
-    if (isMoving(moment)) puffs(c, moment.s, [CHIMNEY[0], CHIMNEY[1] - 3], 10)
-  },
-  bottom: WATER,
-  front: engine,
+  behind: (c, moment) => view(c, moment, isMoving(moment)),
   helper: passenger,
-  // The station, with its clock
+  // The clock on the platform
   goal: c => {
-    c.rect(37, 0, 11, 2, RED)
-    c.rect(39, 2, 8, 14, RIM)
-    c.disc(43, 5, 2, PAPER)
-    c.line(43, 5, 43, 4, INK)
-    c.rect(41, 10, 4, 6, BLUE)
-    c.rect(36, 16, 12, 2, GRAY)
-  },
-  // Sparks at the wheels when commands keep failing
-  line: (c, { storm, s }) => {
-    for (let i = 0; i < storm * 2; i++) {
-      const p = (s * 2 + i / 6) % 1
-      c.rect(([-1, 9, 19, 27, 9, 19][i] ?? 0) - 6 * p, 16 - 14 * p * (1 - p), 1, 1, i % 2 === 0 ? GOLD : RIM)
-    }
+    c.rect(41, 1, 2, 11, GRAY)
+    c.rect(39, 11, 6, 1, GRAY)
+    c.disc(42, -4, 5, GRAY)
+    c.disc(42, -4, 4, PAPER)
+    c.line(42, -4, 42, -7, INK)
+    c.line(42, -4, 44, -4, INK)
   },
 }

@@ -97,6 +97,12 @@ const crewAfter = (crew: readonly Helper[], { desk, helpers }: Props): Helper[] 
 const ENOUGH = 6
 /** How much of a row something may stick into without being in the way. The app measures in parts of one. */
 const SLIVER = 0.25
+/** How far something of this world reaches to the left of `from`. */
+const wideOf = (world: World): number => {
+  const its = WORLDS[world]
+
+  return ('wide' in its ? its.wide : undefined) ?? 0
+}
 /** Where he can stand: `rise` rows above the message box's line, with so many free rows above that. */
 type Place = { rise: number; free: number }
 /**
@@ -106,7 +112,7 @@ type Place = { rise: number; free: number }
 const placeOver = (beneath: readonly Beneath[], rows: number, { crew, land, world }: Life): Place => {
   const its = WORLDS[world]
   const places = Math.max(0, ...crew.map(({ place }) => place + 1))
-  const from = (LEFT + its.from) / 2 - Math.max(places * ('apart' in its ? its.apart : 6), land > 0 ? ROOM / 2 : 0)
+  const from = (LEFT + its.from) / 2 - Math.max(places * ('apart' in its ? its.apart : 6), (land > 0 ? ROOM / 2 : 0) + wideOf(world) / 2)
   const taken = new Set<number>()
   for (const { kind, x, y, columns, rows: high } of beneath) if (kind === 'interface' && x + columns > from) for (let row = Math.floor(y + SLIVER); row < y + high - SLIVER; row++) taken.add(row)
   const last = rows - 1
@@ -141,7 +147,7 @@ const paint = ({ now, props, act, was, actAt, ducksAt, hasDucked, crew, cameAt, 
     perform(canvas, WORLDS[world], { ...props, ...(isStill ? { act, was: act, age: 1.5, s: 1, since: 99, down: 0, crew: crew.map(one => ({ ...one, age: 9 })), lift: rise * 4, sunk: 0, land: Math.round(land) } : { act, was, age, s: now / 1000, since: (now - cameAt) / 1000, ...(surprise !== undefined && { surprise }), down, crew, lift, sunk, land }) })
     const { label } = props
     // Above the helpers, with spaces that don't let the chat through
-    if (label !== undefined) [...` ${label} `].forEach((text, i) => canvas.letter(WORLDS[world].from - 2 - (label.length + 1 - i) * 2, -4, text === ' ' ? '\u00a0' : text, LINE))
+    if (label !== undefined) [...` ${label} `].forEach((text, i) => canvas.letter(WORLDS[world].from - wideOf(world) - 2 - (label.length + 1 - i) * 2, -4, text === ' ' ? '\u00a0' : text, LINE))
     // Nothing on the other side of whatever is above him
     canvas.keep(ROWS - 1 - rise - free)
   }
