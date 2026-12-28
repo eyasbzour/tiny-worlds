@@ -244,7 +244,7 @@ const playOf = ({ plays }: Acted, act: Act, { isTired, seed }: Scene): Play => (
 export const isBare = ({ bare }: World, act: Act): boolean => act === 'ask' || bare.includes(act)
 
 /** The top left dot of the one at the desk, wherever he is just now. The first row that is wide enough is his head, as nothing else there has his color. */
-const headOf = (c: Canvas): Spot => {
+export const headOf = (c: Canvas): Spot => {
   for (let y = 0; y < HEIGHT; y++) {
     const row = c.dots.slice(y * WIDTH + LEFT, (y + 1) * WIDTH)
     if (row.filter(dot => dot === CLAY).length >= 8) return [LEFT + row.indexOf(CLAY), y]

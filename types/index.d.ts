@@ -27,6 +27,9 @@ export type Scene = {
   show?: 'arrives' | 'broods' | 'surprise' | number
 }
 
+/** What a phone shows, if he is there: the scene, whether he is just being shoved in or yanked out, and whether he stands on a question, which has a picture of its own. */
+export type Phone = { scene: Scene; way?: 'in' | 'out'; isOnQuestion?: boolean }
+
 // ---- What busy-clawd's own Clawd is told, who works at the desk ----
 
 /** The kinds of work he does himself. */
@@ -69,6 +72,6 @@ export type Everyone = { him: Look; minis: readonly [Look, Look, Look, Look, Loo
 
 declare module 'claude-code' {
   interface PluginState {
-    'tiny-worlds': { scene: Scene; tour: Scene | null; isHidden: boolean; order: readonly World[] }
+    'tiny-worlds': { scene: Scene; tour: Scene | null; isHidden: boolean; order: readonly World[]; phone: Phone | null }
   }
 }

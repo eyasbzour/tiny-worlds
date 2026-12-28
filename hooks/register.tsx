@@ -2,15 +2,18 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderViewport } from 'claude-code'
 
 import type { Act, Choice, Scene } from '../types'
+import { expect, follow, peek, reset } from './comings'
 import { choose, isWorld, list, NAMES, offOf, tell, worldFor } from './choice'
 import { compacted, deskFor, ends, gets, getsUp, helpersNow, joins, leaves, leavesRunning, missed, resume, sitsDown, stillRuns, waits, writes } from './crew'
 import { COLUMNS, ROWS } from './draw'
 import { APP_COLUMNS, APP_ROWS } from './tiles'
+import { loopOf } from './phone'
 import { START, tourOf } from './tour'
 import type { Stop } from './tour'
 
 const scene = atom({ plugin: 'tiny-worlds', key: 'scene' } as const, START)
 const tour = atom({ plugin: 'tiny-worlds', key: 'tour' } as const, null)
+const phone = atom({ plugin: 'tiny-worlds', key: 'phone' } as const, null)
 /** Whether it was sent away with `/world off`. */
 const isHidden = atom({ plugin: 'tiny-worlds', key: 'isHidden' } as const, false)
 /** The order the worlds come in, in this session alone. A single one is pinned. */
@@ -43,10 +46,14 @@ let tours = 0
 /** Whether the session runs in a terminal. The desktop app has no layouts to choose from. */
 let isInTerminal = true
 
+/** Whether it is the question dialog that he waits at. */
+let isAsking = false
+const tellPhone = async ($: EngineInterface): Promise<void> => follow($, await read($, scene), isAsking)
+
 // Nothing waits for the picture, and nothing here may ever get in Claude's way.
 const change = ($: EngineInterface, what: Partial<Scene>): void => {
   const desk = deskFor(act)
-  void update($, scene, was => ({ ...was, ...what, desk })).catch(() => undefined)
+  void update($, scene, was => ({ ...was, ...what, desk })).then(() => tellPhone($)).catch(() => undefined)
 }
 const show = ($: EngineInterface, now: Act | undefined): void => {
   if (now === undefined || now === act) return
@@ -58,7 +65,7 @@ const measure = async ($: EngineInterface): Promise<void> => {
   change($, { isTired: (rateLimits.find(({ kind }) => kind === 'five_hour')?.percentUsed ?? 0) >= TIRED_FROM })
 }
 const blow = ($: EngineInterface, by: number): void =>
-  void update($, scene, was => ({ ...was, storm: Math.max(0, Math.min(3, was.storm + by)) })).catch(() => undefined)
+  void update($, scene, was => ({ ...was, storm: Math.max(0, Math.min(3, was.storm + by)) })).then(() => tellPhone($)).catch(() => undefined)
 
 /** An agent begins to work. Only who started it has to be looked up. */
 const greet = async ($: EngineInterface, id: string): Promise<void> => {
@@ -110,6 +117,7 @@ export const register: Register = on => {
     void update($, scene, was => ({ ...was, act: 'idle' as const, helpers: 0, world: worldFor(was, choice), desk })).catch(() => undefined)
     // One that was playing has stopped with the old code
     play($, ++tours, [])
+    reset($)
     void measure($).catch(() => undefined)
 
     return next(e)
@@ -123,7 +131,13 @@ export const register: Register = on => {
       sitsDown()
       const desk = deskFor(act)
       const choice = await chosen($)
-      void update($, scene, was => ({ ...was, act: 'think' as const, seed: was.seed + 1, visitAt: visitAfter(was), place: (was.place ?? 0) + 1, world: worldFor(was, choice), desk })).catch(() => undefined)
+      void update($, scene, was => ({ ...was, act: 'think' as const, seed: was.seed + 1, visitAt: visitAfter(was), place: (was.place ?? 0) + 1, world: worldFor(was, choice), desk }))
+        .then(async () => {
+          const now = await read($, scene)
+          await tellPhone($)
+          if (now.seed === now.visitAt) expect($, now)
+        })
+        .catch(() => undefined)
     } else {
       void greet($, e.agentId).catch(() => undefined)
     }
@@ -146,7 +160,10 @@ export const register: Register = on => {
         if (piece.kind === 'tool') isStarting = STARTS.test(piece.name)
         if (piece.kind === 'thinking') show($, 'think')
         else if (piece.kind === 'text') show($, 'reply')
-        else if (piece.kind === 'tool') show($, actFor(piece.name))
+        else if (piece.kind === 'tool') {
+          isAsking = piece.name === 'AskUserQuestion'
+          show($, actFor(piece.name))
+        }
       }
       yield piece
     }
@@ -235,11 +252,13 @@ export const register: Register = on => {
 
   on('command.run', { command: 'world' }, async ($, e) => {
     const say = (text: string): { text: string; isTextDisplayOnly: true } => ({ text, isTextDisplayOnly: true })
-    if (isInTerminal && !e.presentation.isFullscreen) return say('The tiny worlds need the fullscreen layout: type /tui fullscreen.')
+    const isOnPhone = await $.session.surfaces().then(all => all.includes('mobile')).catch(() => false)
+    if (isInTerminal && !isOnPhone && !e.presentation.isFullscreen) return say('The tiny worlds need the fullscreen layout: type /tui fullscreen.')
     const words = e.args.toLowerCase().split(/[\s,]+/).filter(word => word !== '')
     const [first] = words
     if (words.length === 1 && (first === 'off' || first === 'on')) {
       await update($, isHidden, () => first === 'off')
+      if (first === 'on') peek($, await read($, scene))
       return say(first === 'off' ? 'He is gone. Type /world on to get him back.' : 'He is back.')
     }
     const was = await chosen($)
@@ -263,6 +282,7 @@ export const register: Register = on => {
       })
       if (first !== 'off') await update($, isHidden, () => false)
       play($, ++tours, [])
+      peek($, await read($, scene))
       return say(tell(choice))
     }
     await update($, isHidden, () => false)
@@ -288,6 +308,37 @@ export const register: Register = on => {
         <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={-below} width={width} height={height}>
           <Client key="stage" module="./stage.tsx" width={width} height={height} props={props} />
         </Box>
+      </Box>
+    )
+  })
+
+  // A phone has no room beside the message box, only above it, and he takes some of it up there. Nothing of ours runs on it, so he comes as a drawing that moves by itself.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.surface !== 'mobile' || (await read($, isHidden))) return next(e)
+    const stop = await read($, tour)
+    const now = stop === null ? await read($, phone) : { scene: stop }
+    if (now === null || now.isOnQuestion === true) return next(e)
+    const { Box, Svg, Text } = $.ui.resolve(e)
+
+    return (
+      <Box justifyContent="flex-end" alignItems="center" gap={1}>
+        {stop?.label !== undefined && <Text dimColor>{stop.label}</Text>}
+        <Svg source={loopOf(now)} alt={`Clawd, ${now.scene.world}`} isInteractive />
+      </Box>
+    )
+  })
+  on('ui.render', { component: 'AskUserQuestion' }, async ($, e, next) => {
+    const its = await next(e)
+    if (e.surface !== 'mobile' || (await read($, isHidden))) return its
+    const { Box, Svg } = $.ui.resolve(e)
+    const { world, seed, isTired, storm } = await read($, scene)
+
+    return (
+      <Box flexDirection="column">
+        <Box justifyContent="flex-end">
+          <Svg source={loopOf({ scene: { world, seed, isTired, storm, act: 'ask', helpers: 0 } })} alt="Clawd waves, with a question mark" isInteractive />
+        </Box>
+        {its}
       </Box>
     )
   })
