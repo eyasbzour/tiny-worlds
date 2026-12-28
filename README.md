@@ -42,7 +42,7 @@ Each world has its own way of showing the same things. Editing is painting a pic
 
 | World | Clawd is | Who drops by |
 |---|---|---|
-| `ship` | a sailor | a kraken |
+| `ship` | a sailor | a kraken that drags him under, then spits him out |
 | `desk` | at his computer | a cat |
 | `cave` | a miner | a dinosaur |
 | `painter` | a painter | a snail that leaves a trail of paint |

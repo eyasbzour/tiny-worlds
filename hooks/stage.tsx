@@ -146,8 +146,11 @@ const paint = ({ now, props, act, was, actAt, ducksAt, hasDucked, crew, cameAt, 
     const down = ducksAt !== undefined ? Math.min(1, (now - ducksAt) / 1000 / DUCKS) ** 2 : hasDucked ? -(2.4 * p ** 3 + 1.4 * p ** 2) : 0
     perform(canvas, WORLDS[world], { ...props, ...(isStill ? { act, was: act, age: 1.5, s: 1, since: 99, down: 0, crew: crew.map(one => ({ ...one, age: 9 })), lift: rise * 4, sunk: 0, land: Math.round(land) } : { act, was, age, s: now / 1000, since: (now - cameAt) / 1000, ...(surprise !== undefined && { surprise }), down, crew, lift, sunk, land }) })
     const { label } = props
-    // Above the helpers, with spaces that don't let the chat through
-    if (label !== undefined) [...` ${label} `].forEach((text, i) => canvas.letter(WORLDS[world].from - wideOf(world) - 2 - (label.length + 1 - i) * 2, -4, text === ' ' ? '\u00a0' : text, LINE))
+    // Above the helpers, with spaces that don't let the chat through. Never off the edge, where its first letters would be lost.
+    if (label !== undefined) {
+      const x = Math.max(WORLDS[world].from - wideOf(world) - 2 - (label.length + 1) * 2, -canvas.dx - 2)
+      ;[...` ${label} `].forEach((text, i) => canvas.letter(x + i * 2, -4, text === ' ' ? '\u00a0' : text, LINE))
+    }
     // Nothing on the other side of whatever is above him
     canvas.keep(ROWS - 1 - rise - free)
   }
