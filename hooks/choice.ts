@@ -2,7 +2,7 @@ import type { Choice, Scene, World } from '../types'
 import { WORLDS } from './worlds'
 
 export const NAMES = Object.keys(WORLDS) as World[]
-const isWorld = (name: unknown): name is World => typeof name === 'string' && Object.hasOwn(WORLDS, name)
+export const isWorld = (name: unknown): name is World => typeof name === 'string' && Object.hasOwn(WORLDS, name)
 const onOf = ({ off }: Choice): World[] => NAMES.filter(name => !off.includes(name))
 
 /** What was kept, without anything this version doesn't know. */
@@ -26,26 +26,36 @@ export const tell = (choice: Choice): string => {
   const { off, order } = choice
   const on = onOf(choice)
   const now =
-    order.length === 1 ? `Always ${order[0]}.`
+    order.length === 1 ? `Pinned: ${order[0]}. Type /world random to mix them again.`
     : order.length > 1 ? `In this order, one per message: ${order.join(', ')}.`
-    : on.length === 1 ? `Always ${on[0]}, the only one that is on.`
+    : on.length === 1 ? `Only ${on[0]} is on.`
     : `Mixed at random, one per message: ${on.join(', ')}.`
   return off.length > 0 ? `${now} Off: ${off.join(', ')}.` : now
 }
 
-/** What becomes of the choice with what was typed after `/world`, or why nothing does. */
-export const choose = (was: Choice, words: readonly string[]): Choice | string => {
+/** All the worlds, with where he is now and which are off, and then how they come. */
+export const list = (choice: Choice, now: World): string => {
+  const { off, order } = choice
+  const marked = NAMES.map(name => `${name}${name === now ? ' (now)' : ''}${off.includes(name) ? ' (off)' : ''}`)
+  const isMixed = order.length === 0 && onOf(choice).length > 1
+  return `${marked.join(', ')}.\n${isMixed ? 'Mixed at random, one per message.' : tell({ off: [], order: order.length > 0 ? order : onOf(choice) })}`
+}
+
+/** What becomes of the choice with what was typed after `/world`, or why nothing does. `now` is the world he is in. */
+export const choose = (was: Choice, words: readonly string[], now: World): Choice | string => {
   const [first = ''] = words
   if (words.length === 1 && first === 'random') return { ...was, order: [] }
-  const isPlain = isWorld(first)
-  if (!isPlain && !/^(on|off|only|order)$/.test(first)) return `There is no "${first}". The worlds are ${NAMES.join(', ')}.`
+  if (words.length === 1 && first === 'pin') return choose(was, ['pin', now], now)
+  if (words.every(isWorld)) return `To go through these in turn, type /world order ${words.join(' ')}`
+  if (!/^(on|off|only|order|pin)$/.test(first)) return `There is no "${first}". The worlds are ${NAMES.join(', ')}.`
 
-  const typed = (isPlain ? words : words.slice(1)).flatMap(word => (word === 'all' ? NAMES : [word]))
+  const typed = words.slice(1).flatMap(word => (word === 'all' ? NAMES : [word]))
   const strange = typed.filter(word => !isWorld(word))
   if (strange.length > 0) return `There is no world called ${strange.join(' or ')}. There are ${NAMES.join(', ')}.`
   const names = typed.filter(isWorld)
   if (names.length === 0) return `Which ones? For example: /world ${first} ship farm`
 
+  if (first === 'pin' && names.length > 1) return `Only one can be pinned. To go through these in turn, type /world order ${names.join(' ')}`
   if (first === 'on') return { ...was, off: was.off.filter(name => !names.includes(name)) }
   if (first === 'only') return { off: NAMES.filter(name => !names.includes(name)), order: [] }
   if (first === 'off') {

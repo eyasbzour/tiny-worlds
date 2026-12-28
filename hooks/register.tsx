@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Act, Choice, Scene } from '../types'
-import { choiceOf, choose, NAMES, tell, worldFor } from './choice'
+import { choiceOf, choose, isWorld, list, NAMES, tell, worldFor } from './choice'
 import { compacted, deskFor, ends, gets, getsUp, helpersNow, joins, leaves, leavesRunning, missed, resume, sitsDown, stillRuns, waits, writes } from './crew'
 import { COLUMNS, ROWS } from './draw'
 import { APP_COLUMNS, APP_ROWS } from './tiles'
@@ -90,7 +90,7 @@ const play = ($: EngineInterface, mine: number, stops: readonly Stop[], i = 0): 
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'world', description: `Choose the tiny worlds. /world ship stays there, /world order ship farm goes through them, /world random mixes them, /world only, off or on with names says which may come, /world list shows the choice, /world off and on hides and shows him. There are ${NAMES.join(', ')}.`, argumentHint: '[name | order | random | only | off | on | list]', immediate: true }).catch(() => undefined)
+    await $.command.register({ name: 'world', description: `Choose the tiny worlds. /world ship takes a look there, /world pin ship stays there, /world order ship farm goes through them, /world random mixes them, /world only, off or on with names says which may come, /world list names them all, /world off and on hides and shows him. There are ${NAMES.join(', ')}.`, argumentHint: '[name | pin | order | random | only | off | on | list]', immediate: true }).catch(() => undefined)
     isInTerminal = e.surface === 'terminal'
     // A reload may come in the middle of anything, so he starts at rest.
     const choice = await chosen($)
@@ -226,10 +226,12 @@ export const register: Register = on => {
       return say(first === 'off' ? 'He is gone. Type /world on to get him back.' : 'He is back.')
     }
     const was = await chosen($)
-    if (words.length === 1 && first === 'list') return say(was.order.length > 0 ? `${tell(was)} There are ${NAMES.join(', ')}.` : tell(was))
+    if (words.length === 1 && first === 'list') return say(list(was, (await read($, scene)).world))
 
-    if (words.length > 0) {
-      const choice = choose(was, words)
+    // Only a look, which changes nothing about where he goes next
+    if (words.length === 1 && isWorld(first)) await update($, scene, now => ({ ...now, world: first }))
+    else if (words.length > 0) {
+      const choice = choose(was, words, (await read($, scene)).world)
       if (typeof choice === 'string') return say(choice)
       try {
         await $.store.set('choice', choice)
@@ -242,16 +244,14 @@ export const register: Register = on => {
         return { ...now, place: 0, world: isFine ? now.world : worldFor({ ...now, place: 0 }, choice) }
       })
       if (first !== 'off') await update($, isHidden, () => false)
-      if (choice.order.length !== 1 || first !== choice.order[0]) {
-        play($, ++tours, [])
-        return say(tell(choice))
-      }
+      play($, ++tours, [])
+      return say(tell(choice))
     }
     await update($, isHidden, () => false)
     const stops = tourOf((await read($, scene)).world)
     play($, ++tours, stops)
 
-    return say(`Look above the right end of the message box: ${stops.length} scenes, a few seconds each.${words.length > 0 ? ' He stays in this world. Type /world random to mix them again.' : ''}`)
+    return say(`Look above the right end of the message box: ${stops.length} scenes, a few seconds each.${first === undefined ? '' : ` To stay here, type /world pin ${first}.`}`)
   })
 
   // It floats over the end of the chat, and the chat shows wherever nothing is drawn. So it takes no room and hides nothing but what is right behind it.

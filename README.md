@@ -23,13 +23,14 @@ In the desktop app, click **+** next to the message box in the Code tab, then **
 | Type | What happens |
 |---|---|
 | `/world` | Plays every scene of the current world, in under two minutes |
-| `/world ship` | Stays on the ship, and plays its scenes |
+| `/world ship` | Takes a look at the ship and plays its scenes. Nothing is saved |
+| `/world pin ship` | Stays on the ship. `/world pin` stays where he is now |
 | `/world order ship farm wizard` | Goes through these in this order, one per message, then starts over. You can name a world more than once |
 | `/world random` | Mixes all the worlds that are on |
 | `/world only ship farm` | Turns every other world off |
 | `/world off cave train` | Turns these off |
 | `/world on cave` | Turns it back on. `/world on all` turns on everything |
-| `/world list` | Shows what you have chosen and names all the worlds |
+| `/world list` | Names all the worlds, and shows where he is, which are off and what you have chosen |
 | `/world off` and `/world on` | Hides Clawd and brings him back |
 
 Your choice of worlds is saved and applies to new sessions too.
