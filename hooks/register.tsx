@@ -2,19 +2,23 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderViewport } from 'claude-code'
 
 import type { Act, Choice, Scene } from '../types'
-import { choose, isWorld, list, NAMES, offOf, tell, worldFor } from './choice'
+import { choose, isWorld, list, NAMES, startOf, tell, worldFor } from './choice'
+import { expect, follow, peek, reset } from './comings'
 import { compacted, deskFor, ends, gets, getsUp, helpersNow, joins, leaves, leavesRunning, missed, resume, sitsDown, stillRuns, waits, writes } from './crew'
 import { COLUMNS, ROWS } from './draw'
+import type { Blocks } from './draw'
 import { APP_COLUMNS, APP_ROWS } from './tiles'
+import { loopOf } from './phone'
 import { START, tourOf } from './tour'
 import type { Stop } from './tour'
 
 const scene = atom({ plugin: 'tiny-worlds', key: 'scene' } as const, START)
 const tour = atom({ plugin: 'tiny-worlds', key: 'tour' } as const, null)
+const phone = atom({ plugin: 'tiny-worlds', key: 'phone' } as const, null)
 /** Whether it was sent away with `/world off`. */
 const isHidden = atom({ plugin: 'tiny-worlds', key: 'isHidden' } as const, false)
-/** The order the worlds come in, in this session alone. A single one is pinned. */
-const order = atom({ plugin: 'tiny-worlds', key: 'order' } as const, [])
+/** Which worlds may come, in this session alone. Nothing until the session has looked for a pin. */
+const mine = atom({ plugin: 'tiny-worlds', key: 'mine' } as const, null)
 
 /** From how much of the 5-hour limit he is worn out, in percent. */
 const TIRED_FROM = 85
@@ -43,10 +47,17 @@ let tours = 0
 /** Whether the session runs in a terminal. The desktop app has no layouts to choose from. */
 let isInTerminal = true
 
+/** Whether it is the question dialog that he waits at. */
+let isAsking = false
+const tellPhone = async ($: EngineInterface): Promise<void> => follow($, await read($, scene), isAsking)
+
+/** Has him come back, if he was yanked out. */
+const call = ($: EngineInterface): Promise<unknown> => update($, scene, was => ({ ...was, calls: (was.calls ?? 0) + 1 }))
+
 // Nothing waits for the picture, and nothing here may ever get in Claude's way.
 const change = ($: EngineInterface, what: Partial<Scene>): void => {
   const desk = deskFor(act)
-  void update($, scene, was => ({ ...was, ...what, desk })).catch(() => undefined)
+  void update($, scene, was => ({ ...was, ...what, desk })).then(() => tellPhone($)).catch(() => undefined)
 }
 const show = ($: EngineInterface, now: Act | undefined): void => {
   if (now === undefined || now === act) return
@@ -58,7 +69,7 @@ const measure = async ($: EngineInterface): Promise<void> => {
   change($, { isTired: (rateLimits.find(({ kind }) => kind === 'five_hour')?.percentUsed ?? 0) >= TIRED_FROM })
 }
 const blow = ($: EngineInterface, by: number): void =>
-  void update($, scene, was => ({ ...was, storm: Math.max(0, Math.min(3, was.storm + by)) })).catch(() => undefined)
+  void update($, scene, was => ({ ...was, storm: Math.max(0, Math.min(3, was.storm + by)) })).then(() => tellPhone($)).catch(() => undefined)
 
 /** An agent begins to work. Only who started it has to be looked up. */
 const greet = async ($: EngineInterface, id: string): Promise<void> => {
@@ -76,8 +87,14 @@ const write = async ($: EngineInterface, to: string): Promise<void> => {
 const LETTER = /^[^<]*<cross-session-message\b/
 const ENDED = /<task-id>([\w-]+)<\/task-id>(?:\s*<([\w-]+)>[^<]*<\/\2>)*?\s*<status>(\w+)<\/status>/g
 
-/** Which worlds may come. What is off is the same for all sessions, so it is read anew each time. */
-const chosen = async ($: EngineInterface): Promise<Choice> => ({ off: offOf(await $.store.get('choice').catch(() => undefined)), order: await read($, order) })
+/** Which worlds may come. The pin is the only thing sessions share, and each looks at it once, so a later one doesn't move those already open. */
+const chosen = async ($: EngineInterface): Promise<Choice> => {
+  const had = await read($, mine)
+  if (had !== null) return had
+  const choice = startOf(await $.store.get('pin').catch(() => undefined))
+  await update($, mine, () => choice)
+  return choice
+}
 
 /** Someone comes by after this many messages, at the least and at the most. */
 const VISITS = { least: 4, most: 15 }
@@ -93,15 +110,22 @@ const play = ($: EngineInterface, mine: number, stops: readonly Stop[], i = 0): 
   if (stop !== undefined) $.clock.after(stop.ms, () => play($, mine, stops, i + 1))
 }
 
-/** Only Windows Terminal is known to come with a font that has the finer blocks. */
-const hasFine = async ($: EngineInterface): Promise<boolean> => (await $.env.get('WT_SESSION').catch(() => undefined)) !== undefined
+/** Only Windows Terminal is known to come with a font that has the finer blocks. Windows without the name of any terminal is its old console, where a Command Prompt that runs as administrator opens. */
+const blocksOf = async ($: EngineInterface): Promise<Blocks> => {
+  const [wt, program, os] = await Promise.all([
+    $.env.get('WT_SESSION').catch(() => undefined),
+    $.env.get('TERM_PROGRAM').catch(() => undefined),
+    $.env.get('OS').catch(() => undefined),
+  ])
+  return wt !== undefined ? 'fine' : os === 'Windows_NT' && program === undefined ? 'halves' : 'quarters'
+}
 
 /** Whether there is room for him over a question. */
 const hasRoom = (viewport: RenderViewport | undefined): boolean => viewport?.isFullscreen === true && viewport.rows >= ROOMY && viewport.columns >= COLUMNS + FROM_RIGHT
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'world', description: `Choose the tiny worlds. /world ship takes a look there, /world pin ship stays there in this session, /world order ship farm goes through them, /world random mixes them, /world only, off or on with names says which may come in all sessions, /world list names them all, /world off and on hides and shows him. There are ${NAMES.join(', ')}.`, argumentHint: '[name | pin | order | random | only | off | on | list]', immediate: true }).catch(() => undefined)
+    await $.command.register({ name: 'world', description: `Choose the tiny worlds. /world mixes them, /world ship stays there in this session, /world pin ship in every new one too until /world unpin, /world order ship farm goes through them, /world demo ship plays every scene of it, /world only, off or on with names says which may come in this session, /world list names them all, /world off and on hides and shows him. There are ${NAMES.join(', ')}.`, argumentHint: '[name | demo | pin | unpin | order | random | only | off | on | list]', immediate: true }).catch(() => undefined)
     isInTerminal = e.surface === 'terminal'
     // A reload may come in the middle of anything, so he starts at rest.
     const choice = await chosen($)
@@ -110,6 +134,7 @@ export const register: Register = on => {
     void update($, scene, was => ({ ...was, act: 'idle' as const, helpers: 0, world: worldFor(was, choice), desk })).catch(() => undefined)
     // One that was playing has stopped with the old code
     play($, ++tours, [])
+    reset($)
     void measure($).catch(() => undefined)
 
     return next(e)
@@ -123,7 +148,13 @@ export const register: Register = on => {
       sitsDown()
       const desk = deskFor(act)
       const choice = await chosen($)
-      void update($, scene, was => ({ ...was, act: 'think' as const, seed: was.seed + 1, visitAt: visitAfter(was), place: (was.place ?? 0) + 1, world: worldFor(was, choice), desk })).catch(() => undefined)
+      void update($, scene, was => ({ ...was, act: 'think' as const, seed: was.seed + 1, visitAt: visitAfter(was), place: (was.place ?? 0) + 1, world: worldFor(was, choice), desk }))
+        .then(async () => {
+          const now = await read($, scene)
+          await tellPhone($)
+          if (now.seed === now.visitAt) expect($, now)
+        })
+        .catch(() => undefined)
     } else {
       void greet($, e.agentId).catch(() => undefined)
     }
@@ -146,7 +177,10 @@ export const register: Register = on => {
         if (piece.kind === 'tool') isStarting = STARTS.test(piece.name)
         if (piece.kind === 'thinking') show($, 'think')
         else if (piece.kind === 'text') show($, 'reply')
-        else if (piece.kind === 'tool') show($, actFor(piece.name))
+        else if (piece.kind === 'tool') {
+          isAsking = piece.name === 'AskUserQuestion'
+          show($, actFor(piece.name))
+        }
       }
       yield piece
     }
@@ -235,27 +269,28 @@ export const register: Register = on => {
 
   on('command.run', { command: 'world' }, async ($, e) => {
     const say = (text: string): { text: string; isTextDisplayOnly: true } => ({ text, isTextDisplayOnly: true })
-    if (isInTerminal && !e.presentation.isFullscreen) return say('The tiny worlds need the fullscreen layout: type /tui fullscreen.')
+    const isOnPhone = await $.session.surfaces().then(all => all.includes('mobile')).catch(() => false)
+    if (isInTerminal && !isOnPhone && !e.presentation.isFullscreen) return say('The tiny worlds need the fullscreen layout: type /tui fullscreen.')
     const words = e.args.toLowerCase().split(/[\s,]+/).filter(word => word !== '')
     const [first] = words
     if (words.length === 1 && (first === 'off' || first === 'on')) {
       await update($, isHidden, () => first === 'off')
+      if (first === 'on') await call($)
+      if (first === 'on') peek($, await read($, scene))
       return say(first === 'off' ? 'He is gone. Type /world on to get him back.' : 'He is back.')
     }
     const was = await chosen($)
     if (words.length === 1 && first === 'list') return say(list(was, (await read($, scene)).world))
 
-    // Only a look, which changes nothing about where he goes next
-    if (words.length === 1 && isWorld(first)) await update($, scene, now => ({ ...now, world: first }))
-    else if (words.length > 0) {
+    if (first !== 'demo') {
       const choice = choose(was, words, (await read($, scene)).world)
       if (typeof choice === 'string') return say(choice)
       try {
-        if (choice.off !== was.off) await $.store.set('choice', { off: choice.off })
+        if (first === 'pin' || first === 'unpin') await $.store.set('pin', first === 'pin' ? choice.order[0] : null)
       } catch {
         return say('That could not be saved, so nothing has changed. Try it again.')
       }
-      await update($, order, () => choice.order)
+      await update($, mine, () => choice)
       // It shows at once, unless he is somewhere he may stay. An order starts with the next message.
       await update($, scene, now => {
         const isFine = choice.order.length === 0 && !choice.off.includes(now.world)
@@ -263,13 +298,23 @@ export const register: Register = on => {
       })
       if (first !== 'off') await update($, isHidden, () => false)
       play($, ++tours, [])
-      return say(tell(choice))
+      if (first !== 'off') await call($)
+      peek($, await read($, scene))
+      return say(
+        first === 'pin' ? `Pinned here and in every new session: ${choice.order[0]}. Other open sessions stay as they are. Type /world unpin to undo it.`
+        : first === 'unpin' ? `Nothing is pinned any more. ${tell(choice)}`
+        : tell(choice),
+      )
     }
+    // Only a look, which changes nothing about where he goes next
+    const [, named] = words
+    if (words.length > 2 || (named !== undefined && !isWorld(named))) return say(`A demo is of one world, for example: /world demo ship. The worlds are ${NAMES.join(', ')}.`)
+    if (named !== undefined) await update($, scene, now => ({ ...now, world: named }))
     await update($, isHidden, () => false)
     const stops = tourOf((await read($, scene)).world)
     play($, ++tours, stops)
 
-    return say(`Look above the right end of the message box: ${stops.length} scenes, a few seconds each.${first === undefined ? '' : ` To stay here, type /world pin ${first}.`}`)
+    return say(`Look above the right end of the message box: ${stops.length} scenes, a few seconds each. Your next message ends it.${named === undefined ? '' : ` To stay here, type /world ${named}.`}`)
   })
 
   // It floats over the end of the chat, and the chat shows wherever nothing is drawn. So it takes no room and hides nothing but what is right behind it.
@@ -280,7 +325,7 @@ export const register: Register = on => {
     // In a terminal he stands in the message box's own line, and in the app on its edge
     const [width, height, below] = isApp ? [APP_COLUMNS, APP_ROWS, 0] : [COLUMNS, Math.min(ROWS, floatRows + LOWEST), LOWEST]
     if (floatColumns < width + FROM_RIGHT || (await read($, isHidden))) return next(e)
-    const props = { ...((await read($, tour)) ?? (await read($, scene))), isApp, isFine: await hasFine($) }
+    const props = { ...((await read($, tour)) ?? (await read($, scene))), isApp, blocks: await blocksOf($) }
     const { Box, Client } = $.ui.resolve(e)
 
     return (
@@ -288,6 +333,37 @@ export const register: Register = on => {
         <Box position="absolute" anchor="above" right={FROM_RIGHT} bottom={-below} width={width} height={height}>
           <Client key="stage" module="./stage.tsx" width={width} height={height} props={props} />
         </Box>
+      </Box>
+    )
+  })
+
+  // A phone has no room beside the message box, only above it, and he takes some of it up there. Nothing of ours runs on it, so he comes as a drawing that moves by itself.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.surface !== 'mobile' || (await read($, isHidden))) return next(e)
+    const stop = await read($, tour)
+    const now = stop === null ? await read($, phone) : { scene: stop }
+    if (now === null || now.isOnQuestion === true) return next(e)
+    const { Box, Svg, Text } = $.ui.resolve(e)
+
+    return (
+      <Box justifyContent="flex-end" alignItems="center" gap={1}>
+        {stop?.label !== undefined && <Text dimColor>{stop.label}</Text>}
+        <Svg source={loopOf(now)} alt={`Clawd, ${now.scene.world}`} isInteractive />
+      </Box>
+    )
+  })
+  on('ui.render', { component: 'AskUserQuestion' }, async ($, e, next) => {
+    const its = await next(e)
+    if (e.surface !== 'mobile' || (await read($, isHidden))) return its
+    const { Box, Svg } = $.ui.resolve(e)
+    const { world, seed, isTired, storm } = await read($, scene)
+
+    return (
+      <Box flexDirection="column">
+        <Box justifyContent="flex-end">
+          <Svg source={loopOf({ scene: { world, seed, isTired, storm, act: 'ask', helpers: 0 } })} alt="Clawd waves, with a question mark" isInteractive />
+        </Box>
+        {its}
       </Box>
     )
   })
@@ -301,7 +377,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column">
         <Box justifyContent="flex-end" paddingRight={FROM_RIGHT}>
-          <Client key="over" module="./stage.tsx" props={{ ...(await read($, scene)), act: 'ask', isFine: await hasFine($), rows: OVER }} />
+          <Client key="over" module="./stage.tsx" props={{ ...(await read($, scene)), act: 'ask', blocks: await blocksOf($), rows: OVER }} />
         </Box>
         {its}
       </Box>

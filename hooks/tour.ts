@@ -2,7 +2,7 @@ import type { DeskAct, Doing, Scene, World } from '../types'
 import { WORLDS } from './worlds'
 import { SURPRISES } from './worlds/surprises'
 
-// What `/world` shows: everything that can happen in a world, one after another.
+// What `/world demo` shows: everything that can happen in a world, one after another.
 
 export const START: Scene = { world: 'ship', act: 'idle', seed: 0, helpers: 0, storm: 0, isTired: false }
 const AT_REST: Doing = { act: 'idle', computer: 0, task: null, helpers: [], born: 3 }
@@ -57,7 +57,7 @@ const DESK_WORKS = DESK_STOPS.reduce<Told[]>((all, [label, seconds, act, more, i
 export const tourOf = (world: World): readonly Stop[] => {
   const { [world]: its } = WORLDS
   const surprise: Told = ['Surprise', SURPRISES[world].lasts, { show: 'surprise' }]
-  if (!('bored' in its)) return stops(world, [...DESK_WORKS, surprise])
+  if (!('bored' in its)) return stops(world, [...DESK_WORKS, surprise, ['Yanked out', 5, { show: 'yank', isTired: true }]])
 
-  return stops(world, [...WORKS, ...its.bored.map(({ lasts }, show): Told => ['Bored', lasts + 0.5, { show }]), surprise])
+  return stops(world, [...WORKS, ...its.bored.map(({ lasts }, show): Told => ['Bored', lasts + 0.5, { show }]), surprise, ['Yanked out', 5, { show: 'yank' }]])
 }

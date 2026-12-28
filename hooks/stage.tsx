@@ -3,16 +3,18 @@ import type { Beneath, ClientModule } from 'claude-code'
 import type { Act, Scene, World } from '../types'
 import { FRAME_MS } from './busy/motion'
 import { Canvas, cells, COLUMNS, LEFT, LINE, ROWS } from './draw'
-import type { Run } from './draw'
+import type { Blocks, Run } from './draw'
+import { FREE, GONE, HAS, shove, yank } from './hook'
+import { DOZES } from './phone'
 import { APP_COLUMNS, APP_ROWS, asInTerminal, tilesOf } from './tiles'
 import type { Tiles } from './tiles'
 import { WORLDS } from './worlds'
 import { SURPRISES } from './worlds/surprises'
-import { FLIES, isBare, perform, ROOM, STAYS } from './worlds/play'
+import { ASLEEP, FLIES, isBare, perform, ROOM, STAYS } from './worlds/play'
 import type { Helper } from './worlds/play'
 
-/** `isFine` is whether the terminal's font has the finer blocks, and `isApp` whether this is the desktop app and no terminal at all. Over a question, where the message box isn't there, the picture is `rows` high and ends above the line. */
-type Props = Scene & { isFine: boolean; isApp?: boolean; rows?: number }
+/** `blocks` is what the terminal's font has to draw him with, and `isApp` whether this is the desktop app and no terminal at all. Over a question, where the message box isn't there, the picture is `rows` high and ends above the line. */
+type Props = Scene & { blocks: Blocks; isApp?: boolean; rows?: number }
 /** Rows of characters for a terminal, or boxes for the app. */
 type Picture = Run[][] | Tiles
 /** How long he is pleased with a finished response, in seconds, before he rests. */
@@ -28,6 +30,10 @@ const LANDS = 0.027
 const DOTS = 2
 /** For how many frames something has to be under the picture, or gone, before it moves. */
 const SURE = 6
+/** After how many seconds of rest the stage hook comes for him. He has been asleep for a moment by then. */
+const YANKED = ASLEEP + 10
+/** It only does so after one message in this many. After the others he sleeps on. */
+const RARELY = 5
 /** With fewer free rows than this he would lose his head, so then there is no picture. */
 const LEAST_ROWS = 3
 
@@ -36,9 +42,9 @@ const LEAST_ROWS = 3
  * What is on show, since when, and what was before it. `ducksAt` is when he started to duck, while he does, and `hasDucked`
  * whether he comes up from there. `crew` is who is in the picture with him, `cameAt` when this world came up, `toldAt` when the message came, and `lift` how many dots it is above the
  * message box's line, on its way to its `place`. `world` goes down, by `sunk`, when it is another one's turn, and `land` is how
- * close the goal is.
+ * close the goal is. `yankAt` is when the hook set out to get him, `isGone` whether it did, `shoveAt` when it began to bring him back, and `calls` how often he had been asked for by then.
  */
-type Life = { now: number; props: Props; act: Act; was: Act; actAt: number; ducksAt?: number; hasDucked: boolean; crew: Helper[]; cameAt: number; toldAt: number; lift: number; place: Place; world: World; sunk: number; land: number }
+type Life = { now: number; props: Props; act: Act; was: Act; actAt: number; ducksAt?: number; hasDucked: boolean; crew: Helper[]; cameAt: number; toldAt: number; lift: number; place: Place; world: World; sunk: number; land: number; yankAt?: number; isGone: boolean; shoveAt?: number; calls: number }
 /** Kept here, so that he goes on where he was after something else had the screen. */
 let life: Life | undefined
 const started = new WeakSet<object>()
@@ -51,9 +57,44 @@ const rowsOf = ({ isApp, rows: own }: Props, rows: number): number => (isApp ===
 /** What he is to act out. Without a connection, nothing else matters. */
 const actOf = ({ act, desk }: Props): Act => (desk?.act === 'stuck' ? 'stuck' : act)
 
+/** Has the hook bring him, straight to where he is wanted by now. */
+const comes = (life: Life): void => {
+  const { now, props, world } = life
+  const { [world]: before } = WORLDS
+  if (world !== props.world && 'leave' in before) before.leave()
+  const act = props.act === 'done' ? 'idle' : actOf(props)
+  delete life.yankAt
+  delete life.ducksAt
+  // He has turned up already, so he doesn't do that once more
+  Object.assign(life, { isGone: false, shoveAt: now, calls: props.calls ?? 0, world: props.world, sunk: 0, land: 0, crew: [], act, was: act, actAt: now, hasDucked: false, cameAt: now - 99_000 })
+}
+/** Whether there is any reason for him to be there. */
+const isWanted = ({ props, calls }: Life): boolean =>
+  (props.act !== 'idle' && props.act !== 'done') || actOf(props) === 'stuck' || props.label !== undefined || (props.desk?.helpers.length ?? props.helpers) > 0 || props.desk?.shell === 'running' || (props.calls ?? 0) !== calls
+/** Now and then, once he has slept for a while, the hook comes for him, and with the next work it brings him back. */
+const goes = (life: Life, isStill: boolean): void => {
+  const { now, props, act, actAt, yankAt, crew } = life
+  if (yankAt !== undefined) {
+    const t = (now - yankAt) / 1000
+    // It lets go if it doesn't have him yet, and otherwise there is no stopping it
+    if (t < HAS && isWanted(life)) delete life.yankAt
+    if (t < GONE) return
+    delete life.yankAt
+    life.isGone = true
+  }
+  if (life.isGone) {
+    if (isWanted(life)) comes(life)
+    return
+  }
+  // Whoever asks for him wakes him
+  if ((props.calls ?? 0) !== life.calls) Object.assign(life, { calls: props.calls ?? 0, ...(act === 'idle' && { actAt: now }) })
+  else if (!isStill && act === 'idle' && crew.length === 0 && props.seed % RARELY === RARELY - 1 && !isWanted(life) && (now - actAt) / 1000 > YANKED) life.yankAt = now
+}
+
 /** Goes on to the act that Claude is in by now, once the one on show has had its time. */
 const follow = (life: Life): void => {
   const { now, act, props, actAt, ducksAt } = life
+  if (life.isGone || life.yankAt !== undefined) return
   const shown = (now - actAt) / 1000
   // He is only pleased for so long, and then rests until there is something else
   const isRested = props.act === 'done' && (act === 'idle' || (act === 'done' && shown > PLEASED))
@@ -136,15 +177,20 @@ const surpriseAt = ({ seed, visitAt, show, label }: Props, world: World, crew: n
   return t >= 0 && t < SURPRISES[world].lasts ? t : undefined
 }
 
-const paint = ({ now, props, act, was, actAt, ducksAt, hasDucked, crew, cameAt, toldAt, lift, place: { rise, free }, world, sunk, land }: Life, rows: number, isStill: boolean): Picture => {
+const paint = ({ now, props, act, was, actAt, ducksAt, hasDucked, crew, cameAt, toldAt, lift, place: { rise, free }, world, sunk, land, yankAt, isGone, shoveAt }: Life, rows: number, isStill: boolean): Picture => {
   const canvas = new Canvas()
-  if (free >= LEAST_ROWS) {
-    const age = (now - actAt) / 1000
+  if (free >= LEAST_ROWS && !isGone) {
+    const since = (now - actAt) / 1000
+    const yanked = props.show === 'yank' ? since - DOZES : yankAt !== undefined ? (now - yankAt) / 1000 : undefined
+    // It wakes him when it has him. In the tour he is asleep right away.
+    const age = yanked === undefined ? since : yanked >= HAS ? 1 : props.show === 'yank' ? ASLEEP + 1 + since : since
     const p = Math.min(1, age / RISES) - 1
     const surprise = surpriseAt(props, world, crew.length, age, (now - toldAt) / 1000)
     // Down faster and faster, and up a little too far
     const down = ducksAt !== undefined ? Math.min(1, (now - ducksAt) / 1000 / DUCKS) ** 2 : hasDucked ? -(2.4 * p ** 3 + 1.4 * p ** 2) : 0
     perform(canvas, WORLDS[world], { ...props, ...(isStill ? { act, was: act, age: 1.5, s: 1, since: 99, down: 0, crew: crew.map(one => ({ ...one, age: 9 })), lift: rise * 4, sunk: 0, land: Math.round(land) } : { act, was, age, s: now / 1000, since: (now - cameAt) / 1000, ...(surprise !== undefined && { surprise }), down, crew, lift, sunk, land }) })
+    if (!isStill && yanked !== undefined) yank(canvas, yanked)
+    else if (!isStill && shoveAt !== undefined && now - shoveAt < FREE * 1000) shove(canvas, (now - shoveAt) / 1000)
     const { label } = props
     // Above the helpers, with spaces that don't let the chat through. Never off the edge, where its first letters would be lost.
     if (label !== undefined) {
@@ -156,7 +202,7 @@ const paint = ({ now, props, act, was, actAt, ducksAt, hasDucked, crew, cameAt, 
   }
 
   if (props.isApp === true) return tilesOf(canvas)
-  const all = cells(canvas, props.isFine, rows)
+  const all = cells(canvas, props.blocks ?? 'quarters', rows)
 
   return props.rows === undefined ? all : all.slice(0, -1)
 }
@@ -167,16 +213,18 @@ const Stage: ClientModule<Props, Picture> = (given, surface) => {
   const { Box, Text } = surface.elements
   // One that turns up after the end of a response has missed it
   const act = props.act === 'done' && props.label === undefined ? 'idle' : actOf(props)
-  life ??= { now: 0, props, act, was: act, actAt: 0, hasDucked: false, crew: [], cameAt: 0, toldAt: 0, lift: 0, place: { rise: 0, free: rowsOf(props, surface.rows) - 1 }, world: props.world, sunk: 0, land: 0 }
+  life ??= { now: 0, props, act, was: act, actAt: 0, hasDucked: false, crew: [], cameAt: 0, toldAt: 0, lift: 0, place: { rise: 0, free: rowsOf(props, surface.rows) - 1 }, world: props.world, sunk: 0, land: 0, isGone: false, calls: props.calls ?? 0 }
   // A new message is a new trip, also when the last one ended the way this one starts
   if (props.seed !== life.props.seed && life.act === 'done') Object.assign(life, { act: 'idle', actAt: life.now - LEAST * 1000 })
   // In the tour, something that only comes now and then starts right away
+  const wasYanked = life.props.show === 'yank' && (life.now - life.actAt) / 1000 > DOZES + HAS
   if (props.show !== life.props.show) {
     delete life.ducksAt
     Object.assign(life, { act, was: act, actAt: life.now, hasDucked: false })
   }
   if (props.seed !== life.props.seed) life.toldAt = life.now
   life.props = props
+  if (wasYanked && props.show !== 'yank') comes(life)
   follow(life)
 
   if (!started.has(surface)) {
@@ -190,10 +238,17 @@ const Stage: ClientModule<Props, Picture> = (given, surface) => {
       unlike = place.rise === its.place.rise && place.free === its.place.free ? 0 : unlike + 1
       if (unlike >= SURE) its.place = place
       if (!surface.isWindowFocused) return
+      goes(its, surface.isMotionReduced)
       follow(its)
+      // With nobody there, nothing goes on
+      if (its.isGone) {
+        if (drawn !== '') surface.setState([])
+        drawn = ''
+        return
+      }
       its.crew = crewAfter(its.crew, its.props)
       // The old world goes down behind the line, and the new one comes up from there
-      its.sunk = towards(its.sunk, its.world === its.props.world ? 0 : 1, SINKS)
+      its.sunk = towards(its.sunk, its.world === its.props.world || its.yankAt !== undefined ? 0 : 1, SINKS)
       const { [its.world]: before } = WORLDS
       if (its.sunk === 1) {
         if ('leave' in before) before.leave()

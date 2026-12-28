@@ -21,7 +21,7 @@ for (const world of NAMES) test(`every scene of the ${world} draws, and most of 
 
   const ship = await $.ui.mount(BESIDE)
   await ship.resize({ columns: COLUMNS, rows: ROWS, in: 'stage' })
-  await $.command.run({ command: 'world', args: world, origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })
+  await $.command.run({ command: 'world', args: `demo ${world}`, origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })
   expect((await ship.find({ type: 'Client' }))?.props.props).toMatchObject({ world })
   const scenes = new Set<string>()
   const stops = tourOf(world)
@@ -127,8 +127,8 @@ test('follows a turn, floats up on notices and queued messages, and goes when it
 test('keeps to the worlds and the order that were chosen, and has someone come by every 4 to 15 messages', async ($, on) => {
   mock.clock(on, { now: 1 })
   mock.env(on, {})
-  // What an older version might have left behind
-  let kept: unknown = { off: ['farmer', 'cave'], order: ['ship'] }
+  // What another version might have left behind
+  let kept: unknown = 'farmer'
   on('store.get', () => ({ value: kept }))
   on('store.set', (_, e) => {
     kept = e.value
@@ -144,14 +144,15 @@ test('keeps to the worlds and the order that were chosen, and has someone come b
       await $.turn.start({ text: 'hi', turnId: `m${i}` })
       const { world, visitAt } = (await stage.find({ type: 'Client' }))?.props.props as { world: string; visitAt?: number }
       seen.push(world)
-      // The tour that naming a world starts has none
+      // The tour that a demo starts has none
       if (visitAt !== undefined) visits.add(visitAt)
     }
     return seen
   }
   const world = async (args: string): Promise<string> => ((await $.command.run({ command: 'world', args, origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })) as { text: string }).text
 
-  expect(await world('list')).toMatch(/^ship.*, cave \(off\), .*orchestra.*\.\nMixed at random, one per message\.$/)
+  expect(await world('list')).toMatch(/^ship.*, cave, .*orchestra.*\.\nMixed at random, one per message\.$/)
+  await world('off cave')
   expect((await worlds(60)).includes('cave')).toBe(false)
   await world('order ship, Cave ship farm')
   expect(await worlds(6)).toEqual(['ship', 'cave', 'ship', 'farm', 'ship', 'cave'])
@@ -162,19 +163,31 @@ test('keeps to the worlds and the order that were chosen, and has someone come b
   await world('only wizard train')
   expect(new Set(await worlds(20))).toEqual(new Set(['wizard', 'train']))
   expect(await world('off train wizard')).toMatch(/has to stay on/)
-  // Neither a look nor the list pins anything
-  expect(await world('kitchen')).toMatch(/type \/world pin kitchen/)
+  // Neither a demo nor the list pins anything
+  expect(await world('demo kitchen')).toMatch(/type \/world kitchen/)
+  expect(await world('demo boat')).toMatch(/of one world/)
   expect(await world('list')).toMatch(/kitchen \(now\) \(off\)/)
   // The next message ends the tour
   expect(new Set(await worlds(20))).toEqual(new Set(['wizard', 'train']))
-  await world('kitchen')
-  expect(await world('pin')).toMatch(/^Pinned in this session: kitchen/)
+  await world('demo kitchen')
+  expect(await world('pin')).toMatch(/^Pinned here and in every new session: kitchen/)
+  expect(kept).toBe('kitchen')
   expect(new Set(await worlds(4))).toEqual(new Set(['kitchen']))
-  expect(await world('list')).toMatch(/kitchen \(now\) \(off\), .*\nPinned in this session: kitchen/)
+  expect(await world('list')).toMatch(/kitchen \(now\) \(off\), .*\nStaying in this session: kitchen/)
   expect(await world('pin ship farm')).toMatch(/world order ship farm/)
   expect(await world('ship farm')).toMatch(/world order ship farm/)
-  // Other sessions hear of what is on and off, and of nothing else
-  expect(kept).toEqual({ off: NAMES.filter(name => name !== 'wizard' && name !== 'train') })
+  // Naming one stays there and plays nothing, and nothing at all mixes them again
+  expect(await world('ship')).toMatch(/^Staying in this session: ship/)
+  expect((await stage.find({ type: 'Client' }))?.props.props).toMatchObject({ world: 'ship' })
+  expect(((await stage.find({ type: 'Client' }))?.props.props as { label?: string }).label).toBe(undefined)
+  expect(new Set(await worlds(4))).toEqual(new Set(['ship']))
+  expect(await world('')).toMatch(/^Mixed at random/)
+  expect(new Set(await worlds(20))).toEqual(new Set(['wizard', 'train']))
+  // None of that is for other sessions
+  expect(kept).toBe('kitchen')
+  expect(await world('unpin')).toMatch(/^Nothing is pinned any more/)
+  expect(kept).toBe(null)
+  await world('ship')
   await world('random')
   expect(new Set(await worlds(20))).toEqual(new Set(['wizard', 'train']))
   expect(await world('only farm')).toMatch(/^Only farm is on/)
@@ -184,6 +197,44 @@ test('keeps to the worlds and the order that were chosen, and has someone come b
   const gaps = at.slice(1).map((visit, i) => visit - (at[i] ?? 0))
   expect(gaps.every(gap => gap >= 4 && gap <= 15)).toBe(true)
   expect(new Set(gaps).size > 2).toBe(true)
+  await stage.unmount()
+})
+
+test('keeps to half blocks in the old Windows console, whose fonts have nothing finer', { timeoutMs: 20_000 }, async ($, on) => {
+  const clock = mock.clock(on, { now: 1 })
+  mock.env(on, { OS: 'Windows_NT' })
+  mock.store(on)
+  const stage = await $.ui.mount(BESIDE)
+  await stage.resize({ columns: COLUMNS, rows: ROWS, in: 'stage' })
+  await $.command.run({ command: 'world', args: 'demo ship', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })
+  for (const { ms } of tourOf('ship').slice(0, 6)) {
+    for (let k = 0; k < 9; k++) await stage.advance(300)
+    const text = (await stage.findAll({ type: 'Text', in: 'stage' })).map(({ text }) => text).join('')
+    expect(text).toMatch(/[\u2580\u2584\u2588\u258c\u2590]/)
+    expect(text.replace(/[\s~\w,?!\u2580\u2584\u2588\u258c\u2590]/g, '')).toBe('')
+    await clock.advance(ms)
+  }
+  await stage.unmount()
+})
+
+test('starts where he is pinned, and stays as he is when another session pins him elsewhere', async ($, on) => {
+  mock.clock(on, { now: 1 })
+  mock.env(on, {})
+  let kept = 'farm'
+  on('store.get', () => ({ value: kept }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100, percent: 40 }, rateLimits: [] } }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  const stage = await $.ui.mount(BESIDE)
+  const next = async (turnId: string): Promise<string> => {
+    await $.turn.start({ text: 'hi', turnId })
+    return ((await stage.find({ type: 'Client' }))?.props.props as { world: string }).world
+  }
+  expect(await next('a')).toBe('farm')
+  kept = 'ship'
+  expect(await next('b')).toBe('farm')
+  // Mixing them here leaves the pin alone and isn't undone by it
+  await $.command.run({ command: 'world', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })
+  expect(new Set([await next('c'), await next('d'), await next('e')]).size > 1).toBe(true)
   await stage.unmount()
 })
 
@@ -198,7 +249,7 @@ test('draws the same in the desktop app, with boxes, and answers there without a
   const stage = await $.ui.mount({ ...BESIDE, surface: 'desktop', props: { ...BESIDE.props, maxColumns: 12, floatRows: 14, floatColumns: 90 } })
   await stage.resize({ columns: Math.ceil(APP_COLUMNS), rows: APP_ROWS, in: 'stage' })
   for (const world of NAMES) {
-    const { text } = (await $.command.run({ command: 'world', args: world, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })) as { text: string }
+    const { text } = (await $.command.run({ command: 'world', args: `demo ${world}`, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })) as { text: string }
     expect(text).toMatch(/a few seconds each/)
     const [first] = tourOf(world)
     await clock.advance(first?.ms ?? 0)
@@ -210,6 +261,43 @@ test('draws the same in the desktop app, with boxes, and answers there without a
   await stage.unmount()
 
   expect(await $.command.run({ command: 'world', args: 'list', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })).toMatchObject({ text: `${NAMES.join(', ')} (now).\nMixed at random, one per message.` })
+})
+
+test('mostly sleeps on, is rarely yanked out, and shoved back in when he is wanted', { timeoutMs: 40_000 }, async ($, on) => {
+  mock.clock(on, { now: 1 })
+  mock.env(on, {})
+  mock.store(on)
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100, percent: 40 }, rateLimits: [] } }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  const stage = await $.ui.mount(BESIDE)
+  await stage.resize({ columns: COLUMNS, rows: ROWS, in: 'stage' })
+  const drawn = async (): Promise<number> => (await stage.findAll({ type: 'Text', in: 'stage' })).filter(({ props }) => props.color !== undefined).length
+  const rest = async (seconds: number): Promise<void> => {
+    for (let k = 0; k < seconds / 5; k++) await stage.advance(5000)
+  }
+  const works = async (turnId: string): Promise<void> => {
+    await $.turn.start({ text: 'hi', turnId })
+    await $.turn.complete({ turnId, answer: '', reason: 'answer' } as never)
+  }
+  // After most messages he sleeps on
+  await rest(175)
+  expect((await drawn()) > 5).toBe(true)
+  for (const turnId of ['a', 'b', 'c', 'd']) await works(turnId)
+  await rest(180)
+  expect(await drawn()).toBe(0)
+  // Work brings him back, and so does asking for him
+  await $.turn.start({ text: 'hi', turnId: 't' })
+  await stage.advance(2000)
+  expect((await drawn()) > 5).toBe(true)
+  await $.turn.complete({ turnId: 't', answer: '', reason: 'answer' } as never)
+  for (const turnId of ['e', 'f', 'g', 'h']) await works(turnId)
+  await rest(180)
+  expect(await drawn()).toBe(0)
+  await $.command.run({ command: 'world', args: 'on', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })
+  await stage.advance(2000)
+  expect((await drawn()) > 5).toBe(true)
+  await stage.unmount()
 })
 
 test('stands on a question with one of his own, in few enough rows, and only where there is room', async ($, on) => {

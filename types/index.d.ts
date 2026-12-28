@@ -1,6 +1,6 @@
 export type Act = 'think' | 'read' | 'edit' | 'command' | 'web' | 'reply' | 'compact' | 'ask' | 'done' | 'idle' | 'stuck'
 export type World = 'ship' | 'desk' | 'cave' | 'painter' | 'farm' | 'space' | 'detective' | 'wizard' | 'kitchen' | 'train' | 'orchestra'
-/** Which worlds may come: those that are off, which is kept for all sessions, and the order they come in, or the one that is pinned, which every session has for itself. Without an order it is any that is on. With one, it doesn't matter what is off. */
+/** Which worlds may come: those that are off, and the order they come in, or the one he stays in. Every session has its own, and starts in the world that is pinned, if any. Without an order it is any that is on. With one, it doesn't matter what is off. */
 export type Choice = { off: readonly World[]; order: readonly World[] }
 /** What every world is told about the session. */
 export type Scene = {
@@ -20,12 +20,17 @@ export type Scene = {
   visitAt?: number
   /** The same in more detail: all of it for the desk, and for the others who works for him, how that ended, what still runs and whether he gets through. An older version leaves it out. */
   desk?: Doing
-  /** Shown beside the picture during the `/world` tour, and which tour that is. */
+  /** Shown beside the picture during the `/world demo` tour, and which tour that is. */
   label?: string
   trip?: number
-  /** In the tour, something that otherwise only comes now and then: how he turns up, what he does when he thinks for long, who comes by, or one of the things he does when he is bored. */
-  show?: 'arrives' | 'broods' | 'surprise' | number
+  /** Goes up whenever `/world` asks for him, which brings him back if he was yanked out. */
+  calls?: number
+  /** In the tour, something that otherwise only comes now and then: how he turns up, what he does when he thinks for long, who comes by, how he is yanked out, or one of the things he does when he is bored. */
+  show?: 'arrives' | 'broods' | 'surprise' | 'yank' | number
 }
+
+/** What a phone shows, if he is there: the scene, whether he is just being shoved in or yanked out, and whether he stands on a question, which has a picture of its own. */
+export type Phone = { scene: Scene; way?: 'in' | 'out'; isOnQuestion?: boolean }
 
 // ---- What busy-clawd's own Clawd is told, who works at the desk ----
 
@@ -69,6 +74,6 @@ export type Everyone = { him: Look; minis: readonly [Look, Look, Look, Look, Loo
 
 declare module 'claude-code' {
   interface PluginState {
-    'tiny-worlds': { scene: Scene; tour: Scene | null; isHidden: boolean; order: readonly World[] }
+    'tiny-worlds': { scene: Scene; tour: Scene | null; isHidden: boolean; mine: Choice | null; phone: Phone | null }
   }
 }
