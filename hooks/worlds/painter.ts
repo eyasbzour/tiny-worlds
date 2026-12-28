@@ -1,7 +1,7 @@
 import { BERET, sketcher } from '../clawd'
 import { BLUE, CLAY, DARK, GOLD, GRAY, INK, LINE, NAVY, PALE, PAPER, RED, RIM, STONE, WOOD } from '../draw'
 import type { Canvas } from '../draw'
-import { ASLEEP, cheers, DECK, HIM, INKS, juggles, jumps, lines, pileAt, rests, track, writing } from './play'
+import { ASLEEP, cheers, DECK, HIM, INKS, juggles, jumps, lines, pileAt, rests, strides, track, writing } from './play'
 import type { Bit, Play, World } from './play'
 
 // ---- The easel, and what is on it ----
@@ -150,7 +150,7 @@ const stuck: Play = {
 const comes = (t: number): number => 2 * Math.round(track(t, [0, 34], [1.5, 0]) / 2)
 const arrives: Bit = {
   lasts: 2.1,
-  pose: t => ({ lean: comes(t), up: t < 1.5 ? Math.floor(t * 7) % 2 : 0, x: t < 1.5 ? -1 : 1 }),
+  pose: t => ({ lean: comes(t), up: t < 1.5 ? strides(t) : 0, x: t < 1.5 ? -1 : 1 }),
   eyes: t => (t > 1.6 ? 'happy' : 'open'),
   draw: (c, { t }) => {
     c.dx += comes(t)

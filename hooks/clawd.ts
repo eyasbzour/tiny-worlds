@@ -32,7 +32,7 @@ export const hatFor = (seed: number, isDecember: boolean): Hat => (isDecember &&
 
 /**
  * How he holds himself, all in dots, so that one pose can be blended into the next. `up` lifts him off his feet, `squash`
- * presses him flatter, `left` and `right` raise his arms, and `x` turns his eyes.
+ * presses him flatter, and from 3 on he sits, `left` and `right` raise his arms, and `x` turns his eyes.
  */
 export type Pose = { lean: number; up: number; squash: number; left: number; right: number; x: number }
 export const REST: Pose = { lean: 0, up: 0, squash: 0, left: 0, right: 0, x: 0 }
@@ -68,14 +68,14 @@ export const beard = (c: Canvas, x: number, y: number, long: number): void => {
 
 /** `x` is his left side and `y` the floor his feet are on. */
 export const clawd = (c: Canvas, x: number, y: number, hat: Hat, pose: Pose, eyes: Eyes, { color: skin = CLAY, ink = INK, near = 0, face }: Skin = {}): Him => {
-  const squash = Math.round(pose.squash)
-  // Sideways he only moves by whole characters, or his outline would smear
-  const [left, feet] = [x + 2 * Math.round(pose.lean / 2), Math.round(y - pose.up)]
+  const squash = pose.squash < 0.5 ? 0 : 2
+  // Sideways he only moves by whole characters, and up and down by half ones, all of him at once. Anywhere in between his outline would smear, his eyes would shift in his face and his legs would come and go
+  const [left, feet] = [x + 2 * Math.round(pose.lean / 2), 2 * Math.round((y - pose.up + c.dy) / 2) - Math.round(c.dy)]
   const top = feet - HIGH + squash
-  const [low, high] = [Math.round(top + ARMS - pose.left), Math.round(top + ARMS - pose.right)]
+  const legs = pose.squash < 2.5 ? 2 : 0
+  // Pressed down there is less of him to have arms on
+  const [low, high] = [pose.left, pose.right].map(raised => Math.min(feet - legs - 2, Math.round(top + ARMS - raised))) as [number, number]
 
-  // Pressed down he sinks onto his legs, until he sits
-  const legs = Math.max(0, Math.min(2, 2 - squash))
   for (const leg of [1, 3, 8, 10]) c.rect(left + leg, feet - legs, 1, legs, skin)
   c.rect(left, top, WIDE, feet - legs - top, skin)
   c.rect(left - 2, low, 2, 2, skin)
@@ -84,13 +84,11 @@ export const clawd = (c: Canvas, x: number, y: number, hat: Hat, pose: Pose, eye
   face?.(c, left, top)
 
   const [ex, ey] = [Math.round(pose.x), top + 2]
-  // Open eyes are two dots high. Across two rows of characters they would smear, so then they stay in the lower one
-  const open = ey + ((ey + Math.round(c.dy) + 1) % 4 === 0 ? 1 : 0)
   const at = [left + 2 + near + ex, left + 9 - near + ex] as const
   at.forEach((eye, i) => {
-    if (eyes === 'happy') c.rect(eye - i, ey, 2, 1, ink)
-    else if (eyes === 'shut' || (eyes === 'wink' && i === 0)) c.rect(eye - 1 + i, ey + 1, 2, 1, ink)
-    else c.rect(eye, open, 1, 2, ink)
+    if (eyes === 'happy') c.flatEye(eye - i, ey, eye, '^', ink)
+    else if (eyes === 'shut' || (eyes === 'wink' && i === 0)) c.flatEye(eye - 1 + i, ey + 1, eye, '\u2500', ink)
+    else c.rect(eye, ey, 1, 2, ink)
   })
   putHat(c, hat, left, top)
 
@@ -115,7 +113,7 @@ export type Little = (c: Canvas, x: number, y: number, i: number, s: number, moo
 const head = (c: Canvas, x: number, floor: number, i: number, s: number, mood: Mood): void => {
   const y = floor - hopOf(mood)
   c.rect(x + 2, y - 9, 6, 6 + floor - y, CLAY)
-  if (mood.how === 'failed') for (const eye of [2, 6]) c.rect(x + eye, y - 7, 2, 1, INK)
+  if (mood.how === 'failed') for (const eye of [2, 6]) c.flatEye(x + eye, y - 7, x + eye, '\u2500', INK)
   else if (mood.how === 'done') for (const eye of [3, 6]) c.rect(x + eye, y - 8, 1, 1, INK)
   else if ((s + i) % 3.1 > 0.14) for (const eye of [3, 6]) c.rect(x + eye, y - 8, 1, 2, INK)
 }

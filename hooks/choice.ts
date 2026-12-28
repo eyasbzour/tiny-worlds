@@ -5,8 +5,16 @@ export const NAMES = Object.keys(WORLDS) as World[]
 export const isWorld = (name: unknown): name is World => typeof name === 'string' && Object.hasOwn(WORLDS, name)
 const onOf = ({ off }: Choice): World[] => NAMES.filter(name => !off.includes(name))
 
-/** What a session starts with, from the pin that was kept, if this version knows that world. */
-export const startOf = (pin: unknown): Choice => ({ off: [], order: isWorld(pin) ? [pin] : [] })
+const worldsIn = (kept: unknown, key: 'off' | 'order'): World[] => {
+  const its = typeof kept === 'object' && kept !== null ? (kept as Record<string, unknown>)[key] : undefined
+  return Array.isArray(its) ? its.filter(isWorld) : []
+}
+/** What new sessions start with, from what was kept. Worlds that this version doesn't know are left out. Before 0.18.0 there was a `pin`, and before 0.17.0 the worlds that were off, in `choice`. */
+export const startOf = (saved: unknown, pin: unknown, choice: unknown): Choice => {
+  const isOld = typeof saved !== 'object' || saved === null
+  const off = worldsIn(isOld ? choice : saved, 'off')
+  return { off: NAMES.every(name => off.includes(name)) ? [] : off, order: isOld ? (isWorld(pin) ? [pin] : []) : worldsIn(saved, 'order') }
+}
 
 /** Where he is next: the next one in the order, or else any that is on, but not the same twice in a row. */
 export const worldFor = ({ world, place = 0 }: Scene, choice: Choice): World => {
@@ -27,6 +35,12 @@ export const tell = (choice: Choice): string => {
     : on.length === 1 ? `Only ${on[0]} is on.`
     : `Mixed at random, one per message: ${on.join(', ')}.`
   return off.length > 0 ? `${now} Off: ${off.join(', ')}.` : now
+}
+
+/** What new sessions start with, in words, or nothing if that is any world at all. */
+export const tellSaved = ({ off, order }: Choice): string => {
+  const how = order.length === 1 ? `stay on ${order[0]}` : order.length > 1 ? `go through ${order.join(', ')}` : off.length > 0 ? 'mix the worlds' : ''
+  return how === '' ? '' : ` New sessions ${how}${off.length > 0 ? `, with ${off.join(', ')} off` : ''}.`
 }
 
 /** All the worlds, with where he is now and which are off, and then how they come. */

@@ -1,7 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { NAMES } from './choice'
-import { COLUMNS, FINE, ROWS } from './draw'
+import { CAP, clawd, REST } from './clawd'
+import { Canvas, CLAY, COLUMNS, FINE, HEIGHT, INK, ROWS, WIDTH } from './draw'
 import { APP_COLUMNS, APP_ROWS } from './tiles'
 import { tourOf } from './tour'
 
@@ -40,6 +41,23 @@ for (const world of NAMES) test(`every scene of the ${world} draws, and most of 
   }
   expect(scenes.size).toBe(stops.length)
   await ship.unmount()
+})
+
+test('keeps his eyes in place and his legs on, however far he is off the ground', () => {
+  const looks = new Set<string>()
+  for (let up = 0; up < 9; up += 0.5) {
+    for (const squash of [0, 1, 2]) {
+      const c = new Canvas()
+      c.dy = 24 + (up % 2)
+      clawd(c, 8, 12, CAP, { ...REST, up, squash }, 'open')
+      const rows = Array.from({ length: HEIGHT }, (_, y) => c.dots.slice(y * WIDTH, (y + 1) * WIDTH))
+      const count = (y: number, color: string): number => (rows[y] ?? []).filter(dot => dot === color).length
+      const head = rows.findIndex((_, y) => count(y, CLAY) >= 8)
+      const eyes = rows.flatMap((_, y) => (count(y, INK) > 0 ? [y - head] : []))
+      looks.add(JSON.stringify([head % 2, eyes, rows.filter((_, y) => count(y, CLAY) === 4).length]))
+    }
+  }
+  expect([...looks]).toEqual([JSON.stringify([0, [2, 3], 2])])
 })
 
 test('goes on from what the version with only a ship left behind', async ($, on) => {
@@ -129,7 +147,7 @@ test('keeps to the worlds and the order that were chosen, and has someone come b
   mock.env(on, {})
   // What another version might have left behind
   let kept: unknown = 'farmer'
-  on('store.get', () => ({ value: kept }))
+  on('store.get', (_, e) => ({ value: e.key === 'saved' ? kept : undefined }))
   on('store.set', (_, e) => {
     kept = e.value
     return { value: undefined }
@@ -171,7 +189,8 @@ test('keeps to the worlds and the order that were chosen, and has someone come b
   expect(new Set(await worlds(20))).toEqual(new Set(['wizard', 'train']))
   await world('demo kitchen')
   expect(await world('pin')).toMatch(/^Pinned here and in every new session: kitchen/)
-  expect(kept).toBe('kitchen')
+  // The worlds that are off in this session alone are not kept with it
+  expect(kept).toEqual({ off: [], order: ['kitchen'] })
   expect(new Set(await worlds(4))).toEqual(new Set(['kitchen']))
   expect(await world('list')).toMatch(/kitchen \(now\) \(off\), .*\nStaying in this session: kitchen/)
   expect(await world('pin ship farm')).toMatch(/world order ship farm/)
@@ -181,12 +200,12 @@ test('keeps to the worlds and the order that were chosen, and has someone come b
   expect((await stage.find({ type: 'Client' }))?.props.props).toMatchObject({ world: 'ship' })
   expect(((await stage.find({ type: 'Client' }))?.props.props as { label?: string }).label).toBe(undefined)
   expect(new Set(await worlds(4))).toEqual(new Set(['ship']))
-  expect(await world('')).toMatch(/^Mixed at random/)
+  expect(await world('')).toMatch(/^Mixed at random.* New sessions stay on kitchen\.$/)
   expect(new Set(await worlds(20))).toEqual(new Set(['wizard', 'train']))
   // None of that is for other sessions
-  expect(kept).toBe('kitchen')
+  expect(kept).toEqual({ off: [], order: ['kitchen'] })
   expect(await world('unpin')).toMatch(/^Nothing is pinned any more/)
-  expect(kept).toBe(null)
+  expect(kept).toEqual({ off: [], order: [] })
   await world('ship')
   await world('random')
   expect(new Set(await worlds(20))).toEqual(new Set(['wizard', 'train']))
@@ -211,7 +230,7 @@ test('keeps to half blocks in the old Windows console, whose fonts have nothing 
     for (let k = 0; k < 9; k++) await stage.advance(300)
     const text = (await stage.findAll({ type: 'Text', in: 'stage' })).map(({ text }) => text).join('')
     expect(text).toMatch(/[\u2580\u2584\u2588\u258c\u2590]/)
-    expect(text.replace(/[\s~\w,?!\u2580\u2584\u2588\u258c\u2590]/g, '')).toBe('')
+    expect(text.replace(/[\s~\w,?!^\u2500\u2580\u2584\u2588\u258c\u2590]/g, '')).toBe('')
     await clock.advance(ms)
   }
   await stage.unmount()
@@ -221,7 +240,7 @@ test('starts where he is pinned, and stays as he is when another session pins hi
   mock.clock(on, { now: 1 })
   mock.env(on, {})
   let kept = 'farm'
-  on('store.get', () => ({ value: kept }))
+  on('store.get', (_, e) => ({ value: e.key === 'pin' ? kept : undefined }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100, percent: 40 }, rateLimits: [] } }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   const stage = await $.ui.mount(BESIDE)
@@ -235,6 +254,47 @@ test('starts where he is pinned, and stays as he is when another session pins hi
   // Mixing them here leaves the pin alone and isn't undone by it
   await $.command.run({ command: 'world', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })
   expect(new Set([await next('c'), await next('d'), await next('e')]).size > 1).toBe(true)
+  await stage.unmount()
+})
+
+test('starts with what was saved here or by an older version, and says so if that cannot be read', async ($, on) => {
+  mock.clock(on, { now: 1 })
+  mock.env(on, {})
+  // Before 0.17.0 this was kept, and nothing else
+  const store: Record<string, unknown> = { choice: { off: NAMES.filter(name => name !== 'ship' && name !== 'farm' && name !== 'cave') } }
+  let isBroken = true
+  const toasts: string[] = []
+  on('store.get', (_, e) => {
+    if (isBroken) throw new Error('unreadable')
+    return { value: store[e.key] }
+  })
+  on('store.set', (_, e) => {
+    store[e.key] = e.value
+    return { value: undefined }
+  })
+  on('ui.toast', (_, e) => {
+    toasts.push(JSON.stringify(e))
+    return { value: undefined } as never
+  })
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100, percent: 40 }, rateLimits: [] } }))
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  const stage = await $.ui.mount(BESIDE)
+  const next = async (): Promise<string> => {
+    await $.turn.start({ text: 'hi', turnId: 't' })
+    return ((await stage.find({ type: 'Client' }))?.props.props as { world: string }).world
+  }
+  const world = async (args: string): Promise<string> => ((await $.command.run({ command: 'world', args, origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })) as { text: string }).text
+  await next()
+  await next()
+  expect(toasts.length).toBe(1)
+  expect(toasts[0]).toMatch(/could not be read/)
+  isBroken = false
+  const seen = new Set<string>()
+  for (let i = 0; i < 40; i++) seen.add(await next())
+  expect(seen).toEqual(new Set(['ship', 'farm', 'cave']))
+  await world('order ship farm')
+  expect(await world('save')).toMatch(/^Saved\. New sessions go through ship, farm, with /)
+  expect(store.saved).toMatchObject({ order: ['ship', 'farm'] })
   await stage.unmount()
 })
 

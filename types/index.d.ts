@@ -1,6 +1,6 @@
 export type Act = 'think' | 'read' | 'edit' | 'command' | 'web' | 'reply' | 'compact' | 'ask' | 'done' | 'idle' | 'stuck'
 export type World = 'ship' | 'desk' | 'cave' | 'painter' | 'farm' | 'space' | 'detective' | 'wizard' | 'kitchen' | 'train' | 'orchestra'
-/** Which worlds may come: those that are off, and the order they come in, or the one he stays in. Every session has its own, and starts in the world that is pinned, if any. Without an order it is any that is on. With one, it doesn't matter what is off. */
+/** Which worlds may come: those that are off, and the order they come in, or the one he stays in. Every session has its own, and starts with what `/world save` or `/world pin` kept, if anything. Without an order it is any that is on. With one, it doesn't matter what is off. */
 export type Choice = { off: readonly World[]; order: readonly World[] }
 /** What every world is told about the session. */
 export type Scene = {
@@ -74,6 +74,6 @@ export type Everyone = { him: Look; minis: readonly [Look, Look, Look, Look, Loo
 
 declare module 'claude-code' {
   interface PluginState {
-    'tiny-worlds': { scene: Scene; tour: Scene | null; isHidden: boolean; mine: Choice | null; phone: Phone | null }
+    'tiny-worlds': { scene: Scene; tour: Scene | null; isHidden: boolean; mine: Choice | null; isInWindowsTerminal: boolean; phone: Phone | null }
   }
 }

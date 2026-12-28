@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderViewport } from 'claude-code'
 
 import type { Act, Choice, Scene } from '../types'
-import { choose, isWorld, list, NAMES, startOf, tell, worldFor } from './choice'
+import { choose, isWorld, list, NAMES, startOf, tell, tellSaved, worldFor } from './choice'
 import { expect, follow, peek, reset } from './comings'
 import { compacted, deskFor, ends, gets, getsUp, helpersNow, joins, leaves, leavesRunning, missed, resume, sitsDown, stillRuns, waits, writes } from './crew'
 import { COLUMNS, ROWS } from './draw'
@@ -17,8 +17,10 @@ const tour = atom({ plugin: 'tiny-worlds', key: 'tour' } as const, null)
 const phone = atom({ plugin: 'tiny-worlds', key: 'phone' } as const, null)
 /** Whether it was sent away with `/world off`. */
 const isHidden = atom({ plugin: 'tiny-worlds', key: 'isHidden' } as const, false)
-/** Which worlds may come, in this session alone. Nothing until the session has looked for a pin. */
+/** Which worlds may come, in this session alone. Nothing until the session has looked for what was saved. */
 const mine = atom({ plugin: 'tiny-worlds', key: 'mine' } as const, null)
+/** Whether Windows Terminal turned out to be around a session that it doesn't tell so. */
+const isInWindowsTerminal = atom({ plugin: 'tiny-worlds', key: 'isInWindowsTerminal' } as const, false)
 
 /** From how much of the 5-hour limit he is worn out, in percent. */
 const TIRED_FROM = 85
@@ -87,13 +89,27 @@ const write = async ($: EngineInterface, to: string): Promise<void> => {
 const LETTER = /^[^<]*<cross-session-message\b/
 const ENDED = /<task-id>([\w-]+)<\/task-id>(?:\s*<([\w-]+)>[^<]*<\/\2>)*?\s*<status>(\w+)<\/status>/g
 
-/** Which worlds may come. The pin is the only thing sessions share, and each looks at it once, so a later one doesn't move those already open. */
+/** What new sessions start with. Fails if it can't be read. */
+const saved = async ($: EngineInterface): Promise<Choice> => startOf(await $.store.get('saved'), await $.store.get('pin'), await $.store.get('choice'))
+/** Keeps it, all at once. Nothing but a command that says so ever does. */
+const save = async ($: EngineInterface, { off, order }: Choice): Promise<void> => {
+  await $.store.set('saved', { off, order })
+}
+let hasTold = false
+/** Which worlds may come. What was saved is the only thing sessions share, and each looks at it once, so a later one doesn't move those already open. */
 const chosen = async ($: EngineInterface): Promise<Choice> => {
   const had = await read($, mine)
   if (had !== null) return had
-  const choice = startOf(await $.store.get('pin').catch(() => undefined))
-  await update($, mine, () => choice)
-  return choice
+  try {
+    const choice = await saved($)
+    await update($, mine, () => choice)
+    return choice
+  } catch {
+    // The next message tries again
+    if (!hasTold) void Promise.resolve($.ui.toast('tiny-worlds: your saved worlds could not be read, so they are mixed for now.')).catch(() => undefined)
+    hasTold = true
+    return { off: [], order: [] }
+  }
 }
 
 /** Someone comes by after this many messages, at the least and at the most. */
@@ -110,6 +126,26 @@ const play = ($: EngineInterface, mine: number, stops: readonly Stop[], i = 0): 
   if (stop !== undefined) $.clock.after(stop.ms, () => play($, mine, stops, i + 1))
 }
 
+/** When a Command Prompt or PowerShell is opened by itself, Windows 11 hands it over to Windows Terminal, which can't set `WT_SESSION` any more. But then its OpenConsole has started right after the console of one of the programs this session runs in. */
+const LOOK = `$all = Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,Name,CreationDate
+$id = $PID
+for ($i = 0; $i -lt 20; $i++) {
+  $its = $all | Where-Object { $_.ProcessId -eq $id }
+  if (-not $its) { break }
+  foreach ($old in $all | Where-Object { $_.Name -eq 'conhost.exe' -and $_.ParentProcessId -eq $id }) {
+    foreach ($new in $all | Where-Object { $_.Name -eq 'OpenConsole.exe' }) {
+      $s = ($new.CreationDate - $old.CreationDate).TotalSeconds
+      if ($s -ge 0 -and $s -lt 2) { 'yes'; exit }
+    }
+  }
+  $id = $its.ParentProcessId
+}`
+const lookAround = async ($: EngineInterface): Promise<void> => {
+  if (await read($, isInWindowsTerminal)) return
+  const { stdout } = await $.process.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', LOOK], { timeoutMs: 15_000 })
+  if (stdout.trim() === 'yes') await update($, isInWindowsTerminal, () => true)
+}
+
 /** Only Windows Terminal is known to come with a font that has the finer blocks. Windows without the name of any terminal is its old console, where a Command Prompt that runs as administrator opens. */
 const blocksOf = async ($: EngineInterface): Promise<Blocks> => {
   const [wt, program, os] = await Promise.all([
@@ -117,7 +153,7 @@ const blocksOf = async ($: EngineInterface): Promise<Blocks> => {
     $.env.get('TERM_PROGRAM').catch(() => undefined),
     $.env.get('OS').catch(() => undefined),
   ])
-  return wt !== undefined ? 'fine' : os === 'Windows_NT' && program === undefined ? 'halves' : 'quarters'
+  return wt !== undefined || (await read($, isInWindowsTerminal)) ? 'fine' : os === 'Windows_NT' && program === undefined ? 'halves' : 'quarters'
 }
 
 /** Whether there is room for him over a question. */
@@ -125,8 +161,9 @@ const hasRoom = (viewport: RenderViewport | undefined): boolean => viewport?.isF
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'world', description: `Choose the tiny worlds. /world mixes them, /world ship stays there in this session, /world pin ship in every new one too until /world unpin, /world order ship farm goes through them, /world demo ship plays every scene of it, /world only, off or on with names says which may come in this session, /world list names them all, /world off and on hides and shows him. There are ${NAMES.join(', ')}.`, argumentHint: '[name | demo | pin | unpin | order | random | only | off | on | list]', immediate: true }).catch(() => undefined)
+    await $.command.register({ name: 'world', description: `Choose the tiny worlds. /world mixes them, /world ship stays there in this session, /world pin ship in every new one too until /world unpin, /world save keeps all that was chosen here for new ones, /world order ship farm goes through them, /world demo ship plays every scene of it, /world only, off or on with names says which may come in this session, /world list names them all, /world off and on hides and shows him. There are ${NAMES.join(', ')}.`, argumentHint: '[name | demo | pin | unpin | save | order | random | only | off | on | list]', immediate: true }).catch(() => undefined)
     isInTerminal = e.surface === 'terminal'
+    if (isInTerminal && (await blocksOf($)) === 'halves') void lookAround($).catch(() => undefined)
     // A reload may come in the middle of anything, so he starts at rest.
     const choice = await chosen($)
     resume((await read($, scene)).desk)
@@ -280,13 +317,22 @@ export const register: Register = on => {
       return say(first === 'off' ? 'He is gone. Type /world on to get him back.' : 'He is back.')
     }
     const was = await chosen($)
-    if (words.length === 1 && first === 'list') return say(list(was, (await read($, scene)).world))
+    if (words.length === 1 && first === 'list') return say(list(was, (await read($, scene)).world) + (await saved($).then(tellSaved).catch(() => ' What is saved could not be read.')))
+    if (first === 'save') {
+      if (words.length > 1) return say('Choose them first, for example with /world only ship farm, and then type /world save.')
+      try {
+        await save($, was)
+      } catch {
+        return say('That could not be saved. Try it again.')
+      }
+      return say(`Saved.${tellSaved(was) || ' New sessions mix all the worlds.'} Other open sessions stay as they are.`)
+    }
 
     if (first !== 'demo') {
       const choice = choose(was, words, (await read($, scene)).world)
       if (typeof choice === 'string') return say(choice)
       try {
-        if (first === 'pin' || first === 'unpin') await $.store.set('pin', first === 'pin' ? choice.order[0] : null)
+        if (first === 'pin' || first === 'unpin') await save($, { ...(await saved($)), order: choice.order })
       } catch {
         return say('That could not be saved, so nothing has changed. Try it again.')
       }
@@ -303,7 +349,7 @@ export const register: Register = on => {
       return say(
         first === 'pin' ? `Pinned here and in every new session: ${choice.order[0]}. Other open sessions stay as they are. Type /world unpin to undo it.`
         : first === 'unpin' ? `Nothing is pinned any more. ${tell(choice)}`
-        : tell(choice),
+        : tell(choice) + (await saved($).then(tellSaved).catch(() => '')),
       )
     }
     // Only a look, which changes nothing about where he goes next

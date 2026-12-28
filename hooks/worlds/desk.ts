@@ -2,7 +2,7 @@ import type { Act, DeskAct, Doing, Scene } from '../../types'
 import { nextArrival } from '../busy/arrivals'
 import { begin, betweenOf, dropOf, FRAMES_PER_TICK, hear, idleOf, move, stillOf, tick, timeOf } from '../busy/motion'
 import type { Live } from '../busy/motion'
-import { INK } from '../busy/pixels'
+import { CLAY, INK } from '../busy/pixels'
 import type { Part } from '../busy/pixels'
 import { deliver } from '../busy/post'
 import { frame, HELPER_WIDTH, LEFT } from '../busy/scenes'
@@ -35,7 +35,15 @@ const lay = (c: Canvas, x: number, y: number, parts: readonly Part[]): void => {
   const isEye = (part?: Part): boolean => part?.[4] === INK && part[2] === 2 && part[3] === 4
   const isPeak = ([px, py, w, h, color]: Part, others: readonly (Part | undefined)[]): boolean =>
     others.every((one, i) => one?.[4] === INK && color === INK && one[2] === w && one[0] === px + (i * 2 - 1) * w && one[1] === py + h)
-  parts.forEach((part, i) => {
+  // His head goes to whole dots, and what is on his face by just as much, or his eyes would shift in it as he moves
+  let head: Part | undefined
+  const onFace = (part: Part): Part => {
+    const [px, py, w, h, color] = part
+    if (color === CLAY && w === 24) head = part
+    if (head === undefined || color !== INK || w > 4 || h > 4 || px < head[0] || px + w > head[0] + 24 || py < head[1] || py + h > head[1] + head[3]) return part
+    return [px + 2 * Math.round(head[0] / 2) - head[0], py + 2 * Math.round(head[1] / 2) - head[1], w, h, color]
+  }
+  parts.map(onFace).forEach((part, i, parts) => {
     const [px, py, w, h, color] = part
     const [before, after] = [parts[i - 1], parts[i + 1]]
     let [left, right] = [Math.round(px / 2), Math.round((px + w) / 2)]

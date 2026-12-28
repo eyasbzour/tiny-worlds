@@ -29,6 +29,8 @@ export class Canvas {
   floor = HEIGHT
   /** Letters of the terminal's own, for what is too small to draw, by the character they go in. They only show where nothing is drawn. */
   readonly letters = new Map<number, { text: string; color: string }>()
+  /** What stands for a flat eye where the font has nothing as thin, by the character it goes in, and the color of that eye. */
+  readonly eyes = new Map<number, { text: string; color: string }>()
 
   dot(x: number, y: number, color: Dot): void {
     const i = Math.round(x) + Math.round(this.dx)
@@ -53,6 +55,13 @@ export class Canvas {
   letter(x: number, y: number, text: string, color: string): void {
     const [column, row] = [Math.floor((x + this.dx) / 2), Math.floor((y + this.dy) / 4)]
     if (column >= 0 && column < COLUMNS && row >= 0 && row < ROWS) this.letters.set(row * COLUMNS + column, { text, color })
+  }
+
+  /** An eye that is only one dot high and two wide. With coarse blocks it would be gone or a slab, so there `text` takes its place, in the character that `middle` is in. */
+  flatEye(x: number, y: number, middle: number, text: string, color: string): void {
+    this.rect(x, y, 2, 1, color)
+    const at = (i: number): number => Math.floor((y + Math.round(this.dy)) / 4) * COLUMNS + Math.floor((i + Math.round(this.dx)) / 2)
+    for (const i of [x, x + 1]) this.eyes.set(at(i), { text: at(i) === at(middle) ? text : ' ', color })
   }
 
   /** Takes away all that is above this row of characters. */
@@ -85,7 +94,10 @@ const coarse = (mask: number): number =>
 /** For the old Windows console, whose fonts have no quarters either: the half, or the whole or nothing, that is most like it. Of two as good it is the first, so that eyes stay. */
 const HALVES = [0x0f, 0xf0, 0x55, 0xaa, 0xff, 0x00]
 const unlike = (one: number, other: number): number => [...(one ^ other).toString(2)].filter(bit => bit === '1').length
-const half = (mask: number): number => HALVES.reduce((a, b) => (unlike(b, mask) < unlike(a, mask) ? b : a))
+const half = (mask: number, halves: readonly number[] = HALVES): number => halves.reduce((a, b) => (unlike(b, mask) < unlike(a, mask) ? b : a))
+
+/** Where the terminal shows through, the whole comes before the halves, or he would have no legs. */
+const OPEN_HALVES = [0xff, ...HALVES]
 
 /** The finest blocks that the terminal's font has. */
 export type Blocks = 'fine' | 'quarters' | 'halves'
@@ -119,18 +131,21 @@ const characterOf = (all: readonly Dot[]): { mask: number; color?: string; back?
 const known = new Map<string, ReturnType<typeof characterOf>>()
 
 /** The last `rows` rows of the picture. */
-export const cells = ({ dots, letters }: Canvas, blocks: Blocks, rows = ROWS): Run[][] =>
+export const cells = ({ dots, letters, eyes }: Canvas, blocks: Blocks, rows = ROWS): Run[][] =>
   Array.from({ length: rows }, (_, i) => {
     const row = ROWS - rows + i
     const runs: Run[] = []
     for (let column = 0; column < COLUMNS; column++) {
       const its = Array.from({ length: 8 }, (_, k) => dots[(row * 4 + (k >> 1)) * WIDTH + column * 2 + (k & 1)])
+      // Something may have been drawn over the eye since
+      const flat = blocks === 'fine' ? undefined : eyes.get(row * COLUMNS + column)
+      const eye = flat !== undefined && its.includes(flat.color) && !its.includes(undefined) ? flat : undefined
       const key = its.join()
-      const one = known.get(key) ?? characterOf(its)
+      const one = eye !== undefined ? { mask: 0, back: its.find(dot => dot !== eye.color) } : known.get(key) ?? characterOf(its)
       if (known.size > 5000) known.clear()
-      known.set(key, one)
-      const letter = one.mask === 0 && one.back === undefined ? letters.get(row * COLUMNS + column) : undefined
-      const text = letter?.text ?? FINE[SHAPES[blocks](one.mask)] ?? ' '
+      if (eye === undefined) known.set(key, one)
+      const letter = one.mask === 0 && one.back === undefined ? letters.get(row * COLUMNS + column) : eye
+      const text = letter?.text ?? FINE[blocks === 'halves' && one.back === undefined ? half(one.mask, OPEN_HALVES) : SHAPES[blocks](one.mask)] ?? ' '
       const [color, back] = [letter?.color ?? one.color, one.back]
       const last = runs.at(-1)
       if (last !== undefined && last.color === color && last.backgroundColor === back) last.text += text

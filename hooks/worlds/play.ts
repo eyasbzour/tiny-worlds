@@ -42,6 +42,8 @@ export const track = (t: number, ...keys: readonly (readonly [number, number])[]
 
   return from === undefined ? to[1] : from[1] + (to[1] - from[1]) * ease(t, from[0], to[0])
 }
+/** How high he is while he walks or runs, up and down by half a character, which is the least he can move. */
+export const strides = (t: number): number => 2 * (Math.floor(t * 5) % 2)
 /** A hop that leaves the ground at `from`: he crouches before it, and gives when he lands. */
 export const hop = (t: number, from: number, long: number, high: number): Pick<Pose, 'up' | 'squash'> => {
   const p = (t - from) / long
@@ -86,7 +88,7 @@ export const pileAt = (t: number): number => {
 }
 /** Taking it easy, with `awake` for how he stands, until he falls asleep on the spot. What `draw` adds stays there unless it looks at the time itself. */
 export const rests = (awake: (s: number) => Partial<Pose>, draw?: Play['draw']): Play => ({
-  pose: (t, s) => (t > ASLEEP ? { squash: 2, left: -1, right: -1 } : awake(s)),
+  pose: (t, s) => (t > ASLEEP ? { squash: 3, left: -1, right: -1 } : awake(s)),
   eyes: t => (t > ASLEEP ? 'shut' : 'open'),
   draw: (c, its) => {
     if (its.t > ASLEEP) zzz(c, its.s)

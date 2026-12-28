@@ -26,16 +26,17 @@ In the desktop app, click **+** next to the message box in the Code tab, then **
 | `/world ship` | Stays on the ship in this session |
 | `/world pin ship` | Stays on the ship here and in every session you start from now on. `/world pin` pins the world he is in |
 | `/world unpin` | Lets go of the pin and mixes them again |
+| `/world save` | Keeps what you chose in this session, the order and the worlds that are off, for every session you start from now on |
 | `/world demo ship` | Plays every scene of the ship, in about two minutes, or until your next message. He doesn't follow Claude meanwhile, and nothing is saved. `/world demo` plays the world he is in |
 | `/world order ship farm wizard` | Goes through these in this order, one per message, then starts over. You can name a world more than once |
 | `/world random` | The same as `/world` |
 | `/world only ship farm` | Turns every other world off |
 | `/world off cave train` | Turns these off |
 | `/world on cave` | Turns it back on. `/world on all` turns on everything |
-| `/world list` | Names all the worlds, and shows where he is, which are off and what you have chosen |
+| `/world list` | Names all the worlds, and shows where he is, which are off, what you have chosen and what new sessions start with |
 | `/world off` and `/world on` | Hides Clawd and brings him back |
 
-Every session has a Clawd of its own, so these only count for the session you type them in. The one exception is `pin`, which is saved: every new session starts in that world. Sessions that are already open stay as they are, and in any of them you can still choose something else.
+Every session has a Clawd of its own, so these only count for the session you type them in. The exceptions are `pin`, `unpin` and `save`, which change what new sessions start with. If you turned worlds off before 0.17.0, they are off again. Sessions that are already open stay as they are, and in any of them you can still choose something else.
 
 ## The worlds
 
@@ -89,6 +90,7 @@ Should the phone app start to draw mods, he will stand above the message box the
 ## Good to know
 
 - I have only used it in Windows Terminal on Windows 11, with Claude Code 2.1.358. In other terminals it draws with coarser blocks, because their fonts may lack the fine ones. The old Windows console, where a Command Prompt opens when you run it as administrator, gets the coarsest.
+- If you open a Command Prompt or PowerShell by itself, Windows 11 puts it in Windows Terminal without telling the programs in it. So on Windows, when no terminal gives its name, the mod runs one short PowerShell command as the session starts, which looks through the running programs for Windows Terminal. That takes about a second, and Claude doesn't wait for it.
 - The desktop app is new in 0.9.0. So far I have only tested the drawing with Claude Code's own test tools, so please open an issue if something looks off.
 - The drawing for phones is new in 0.15.0. It has only been tested with Claude Code's own test tools, and never been seen on a phone.
 - Thin lines across Clawd in a terminal come from the font size. A character is often an odd number of pixels high, so the edges between rows get blended. Zooming in or out a step can change that.

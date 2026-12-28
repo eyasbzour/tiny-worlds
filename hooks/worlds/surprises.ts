@@ -3,7 +3,7 @@ import { BLUE, CLAY, GOLD, GRAY, INK, PALE, PAPER, PURPLE, RED, RIM, SOOT } from
 import { BURNT, FEDORA, POINTED, putHat, TOP_HAT } from '../clawd'
 import type { Eyes, Hat, Pose, Skin, Spot } from '../clawd'
 import type { Canvas } from '../draw'
-import { HIM, INKS, track } from './play'
+import { HIM, INKS, strides, track } from './play'
 
 // Now and then someone comes by whom nobody expected, from the left, where the helpers would be, and does something to him.
 
@@ -336,7 +336,7 @@ export const SURPRISES: Readonly<Record<Name, Surprise>> = {
       if (t < 2.5 || t > 9.4) return undefined
       const isLed = t > 2.7 && t < 6.4
       return {
-        pose: { x: isLed ? steers(t) : -1, lean: isLed ? 2 * steers(t) : 0, left: isLed ? 2 + 3 * steers(t) : 0, right: isLed ? 2 - 3 * steers(t) : 0, up: isLed ? Math.floor(t * 6) % 2 : 0, squash: lands(t, 2.6) / 2 },
+        pose: { x: isLed ? steers(t) : -1, lean: isLed ? 2 * steers(t) : 0, left: isLed ? 2 + 3 * steers(t) : 0, right: isLed ? 2 - 3 * steers(t) : 0, up: isLed ? strides(t) : 0, squash: lands(t, 2.6) / 2 },
         eyes: 'open',
       }
     },

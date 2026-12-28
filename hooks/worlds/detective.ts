@@ -1,7 +1,7 @@
 import { FEDORA, sleuth } from '../clawd'
 import { BLUE, BROWN, DARK, GOLD, GRAY, INK, LINE, PALE, PAPER, RED, RIM, SAND, WOOD } from '../draw'
 
-import { ASLEEP, cheers, DECK, HIM, INKS, jumps, lines, pileAt, rests, track } from './play'
+import { ASLEEP, cheers, DECK, HIM, INKS, jumps, lines, pileAt, rests, strides, track } from './play'
 import type { Play, World } from './play'
 
 // ---- What he does ----
@@ -171,7 +171,7 @@ export const detective: World = {
   // Up and down, up and down
   broods: {
     lasts: 5.6,
-    pose: t => ({ lean: 6 - 6 * Math.cos((t * Math.PI * 2) / 2.8), up: Math.floor(t * 5) % 2, x: Math.sin((t * Math.PI * 2) / 2.8) > 0 ? 1 : -1, left: -1, right: -1 }),
+    pose: t => ({ lean: 6 - 6 * Math.cos((t * Math.PI * 2) / 2.8), up: strides(t), x: Math.sin((t * Math.PI * 2) / 2.8) > 0 ? 1 : -1, left: -1, right: -1 }),
     draw: (c, { t, him: { hand: [x], top } }) => {
       for (let i = 0; i < Math.min(3, Math.floor(t / 1.2)); i++) c.letter(x - 11 + i * 4, top - 3, '?', LINE)
     },

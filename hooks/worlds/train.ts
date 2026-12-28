@@ -1,7 +1,7 @@
 import { CAP, passenger } from '../clawd'
 import { BLUE, BROWN, DARK, GOLD, GRAY, GREEN, INK, LINE, PALE, PAPER, RED, RIM, WOOD } from '../draw'
 import type { Canvas } from '../draw'
-import { ASLEEP, cheers, DECK, HIM, INKS, jumps, pileAt, puffs, rests, track } from './play'
+import { ASLEEP, cheers, DECK, HIM, INKS, jumps, pileAt, puffs, rests, strides, track } from './play'
 import type { Moment, Play, World } from './play'
 
 const NIGHT = '#2c3a66', HILLS = '#24504a'
@@ -10,7 +10,7 @@ const NIGHT = '#2c3a66', HILLS = '#24504a'
 
 /** Are they late? */
 const think: Play = {
-  pose: t => ({ x: 1, right: 2, up: t % 2 < 0.2 ? 1 : 0 }),
+  pose: t => ({ x: 1, right: 2, up: t % 2 < 0.2 ? 2 : 0 }),
   draw: (c, { t, him: { hand: [x, y] } }) => {
     c.rect(x + 5, y - 6, 2, 1, GOLD)
     c.disc(x + 6, y - 1, 4, GOLD)
@@ -129,7 +129,7 @@ const idle = rests(s => ({ x: 1, right: 7, lean: swings(s) }), (c, { t, s }) => 
 
 /** The signal is red, and it stays red. */
 const stuck: Play = {
-  pose: t => ({ x: 1, up: t % 1.6 < 0.2 ? 1 : 0, left: -1, right: -1 }),
+  pose: t => ({ x: 1, up: t % 1.6 < 0.2 ? 2 : 0, left: -1, right: -1 }),
   eyes: t => (t % 4 > 3.2 ? 'shut' : 'open'),
   draw: (c, { t }) => {
     c.rect(26, 0, 2, 12, GRAY)
@@ -190,7 +190,7 @@ export const train: World = {
   // He nearly misses it
   arrives: {
     lasts: 4,
-    pose: t => ({ lean: 2 * Math.round(track(t, [0, -46], [2.5, -18], [3.2, 0]) / 2), up: t < 2.5 ? Math.floor(t * 5) % 2 : track(t, [2.5, 0], [2.85, 7], [3.2, 0]), squash: track(t, [3.2, 0], [3.3, 2], [3.6, 0]), left: t < 3.2 ? 2 : 0, right: t < 3.2 ? 3 : 0, x: 1 }),
+    pose: t => ({ lean: 2 * Math.round(track(t, [0, -46], [2.5, -18], [3.2, 0]) / 2), up: t < 2.5 ? strides(t) : track(t, [2.5, 0], [2.85, 7], [3.2, 0]), squash: track(t, [3.2, 0], [3.3, 2], [3.6, 0]), left: t < 3.2 ? 2 : 0, right: t < 3.2 ? 3 : 0, x: 1 }),
     eyes: t => (t > 3.3 ? 'happy' : 'open'),
   },
   // He counts the passengers, and has to start again

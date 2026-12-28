@@ -1,7 +1,7 @@
 import { cook, TOQUE } from '../clawd'
 import { BROWN, GOLD, GRAY, GREEN, INK, LINE, PALE, PAPER, RED, RIM, SAND, WOOD } from '../draw'
 import type { Canvas } from '../draw'
-import { ASLEEP, cheers, DECK, ease, HIM, INKS, jumps, lines, pileAt, puffs, rests, track, writing } from './play'
+import { ASLEEP, cheers, DECK, ease, HIM, INKS, jumps, lines, pileAt, puffs, rests, strides, track, writing } from './play'
 import type { Play, World } from './play'
 
 const CARROT = '#e08a3c'
@@ -154,7 +154,7 @@ export const kitchen: World = {
   // In a hurry, with far too many plates
   arrives: {
     lasts: 3,
-    pose: t => ({ lean: 2 * Math.round(track(t, [0, 30], [1.4, -2], [1.8, 0]) / 2), right: 3, left: 3, up: t < 1.2 ? Math.floor(t * 9) % 2 : 0, x: -1 }),
+    pose: t => ({ lean: 2 * Math.round(track(t, [0, 30], [1.4, -2], [1.8, 0]) / 2), right: 3, left: 3, up: t < 1.2 ? strides(t) : 0, x: -1 }),
     eyes: t => (t > 1.2 && t < 2 ? 'shut' : t > 2.3 ? 'happy' : 'open'),
     draw: (c, { t, him: { hand: [x, y] } }) => {
       const gone = Math.round(24 * ease(t, 2.3, 2.9))
@@ -165,7 +165,7 @@ export const kitchen: World = {
   // One chili more, and then one too many
   broods: {
     lasts: 5.4,
-    pose: t => ({ x: 1, right: t < 2 ? 1 + 1.5 * Math.sin(t * 6) : t < 4 ? 3 : 0, left: t > 2.2 && t < 4 ? 3 : 0, up: t > 2.2 && t < 4 ? Math.floor(t * 10) % 2 : 0 }),
+    pose: t => ({ x: 1, right: t < 2 ? 1 + 1.5 * Math.sin(t * 6) : t < 4 ? 3 : 0, left: t > 2.2 && t < 4 ? 3 : 0, up: t > 2.2 && t < 4 ? strides(t) : 0 }),
     eyes: t => (t > 2.2 && t < 4 ? 'wink' : t >= 4 ? 'shut' : 'open'),
     draw: (c, { t, him: { hand: [x, y], eye: [, eye] } }) => {
       if (t < 2) {
@@ -182,7 +182,7 @@ export const kitchen: World = {
     // Pizza dough, round and round on one hand
     {
       lasts: 5.5,
-      pose: t => ({ x: 1, right: 3, up: Math.max(0, Math.sin(t * 3)) > 0.9 ? 1 : 0 }),
+      pose: t => ({ x: 1, right: 3, up: Math.max(0, Math.sin(t * 3)) > 0.9 ? 2 : 0 }),
       eyes: t => (t > 3.6 ? 'happy' : 'open'),
       draw: (c, { t, him: { hand: [x, y] } }) => {
         const up = Math.round(6 * Math.max(0, Math.sin(t * 3)))
