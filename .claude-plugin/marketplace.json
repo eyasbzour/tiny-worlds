@@ -1,6 +1,6 @@
 {
   "name": "tiny-worlds",
-  "description": "A tiny Clawd above your message box acts out what Claude is doing, in eleven animated worlds, from a pirate ship to a wizard's tower. Mix them all, or save your favorites for every new session, and watch for surprise visitors. Uses no tokens.",
+  "description": "A tiny Clawd above your message box acts out what Claude is doing, in eleven animated worlds, from a pirate ship to a wizard's tower. Stay in one, mix them all, or save your favorites for every new session, and watch for surprise visitors. Uses no tokens.",
   "owner": { "name": "eyasbzour" },
   "plugins": [{ "name": "tiny-worlds", "source": "./" }]
 }
