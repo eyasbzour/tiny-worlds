@@ -4,6 +4,7 @@ import type { Eyes, Hat, Him, Little, Mood, Pose } from '../clawd'
 import { BLUE, BROWN, DARK, GOLD, GRAY, GREEN, HEIGHT, INK, LEFT, LINE, MINT, NAVY, PALE, PAPER, PURPLE, RED, SAND, STONE, WOOD } from '../draw'
 import type { Canvas } from '../draw'
 import { SURPRISES } from './surprises'
+import type { Surprise } from './surprises'
 
 /**
  * `s` is how many seconds the world has been running, `age` how many since this act began, and `was` what it was before that.
@@ -18,10 +19,12 @@ export type Helper = Mood & { id: number; place: number; age: number }
 /** Seconds until it has what he sends it, and comes up, and how long it stays once its work is over. */
 export const FLIES = 1.1, STAYS = 1.9
 
-/** Counted in dots down: where his feet are, and the middle of the message box's line. His head and his feet both fill whole characters, so nothing dark sticks to him. */
-export const DECK = 12, WATER = 18
-/** The last row of dots is at the bottom of the message box's line. */
-const TOP = HEIGHT - 20
+/** Where his feet are, counted in dots down. His head and his feet both fill whole characters, so nothing dark sticks to him. */
+export const DECK = 12
+/** Where the row of the message box's line begins, which hides whatever is lower, and how far down everything goes to be out of sight. */
+const FLOOR = 16, SINKS = 26
+/** The last row of dots is at the bottom of that line. */
+const TOP = HEIGHT - FLOOR - 4
 /** His left side. */
 export const HIM = 8
 /** How many dots the picture moves over to make room for the goal. */
@@ -199,16 +202,10 @@ type Acted = {
   /** What he always wears here. Anywhere else it is another hat with each message. */
   hat?: Hat
   behind: (c: Canvas, moment: Moment) => void
-  /** What he stands in, down into the message box's line. Without it he stands on that himself. */
-  front?: (c: Canvas, moment: Moment) => void
-  /** How he stands when nothing else is asked of him, such as with a hand on something. */
-  rest?: (s: number) => Partial<Pose>
   /** One of the helpers. Where he stands on the line itself, that hides the last two dots of it. */
   helper: Little
   /** Where he gets to when the work is done. */
   goal: (c: Canvas) => void
-  /** Drawn last, on the message box's line. */
-  line?: (c: Canvas, moment: Moment) => void
 }
 
 /** Seconds of rest before he is bored for the first time, and from one time to the next; and the same for thinking too long. */
@@ -233,17 +230,16 @@ const bitOf = ({ arrives, broods, bored }: Acted, { act, isTired, seed, show, si
 /** What he does the rest of the time. The world goes by `seed` too, every other one, so this takes its turns over two. */
 const playOf = ({ plays }: Acted, act: Act, { isTired, seed }: Scene): Play => (act === 'think' && isTired ? (Math.floor(seed / 2) % 2 === 0 ? party : collapsed) : plays[act])
 
-const drawSurprise = (c: Canvas, world: World, { surprise, world: name }: Moment): void => {
-  if (surprise === undefined) return
+const drawSurprise = (c: Canvas, world: World, draw: Surprise['over'], t: number): void => {
   const { dy } = c
-  c.dy += 'scene' in world ? WATER - 2 : world.front === undefined ? DECK : WATER
-  SURPRISES[name].draw(c, surprise)
+  c.dy += 'scene' in world ? FLOOR : DECK
+  draw?.(c, t)
   c.dy = dy
 }
 /** The helpers are behind him. Each comes up from the line once it has what he sends it, and goes back down when its work is over. */
-const drawCrew = (c: Canvas, { from, front, helper, sends, prize }: Acted, { crew, s }: Moment): void => {
+const drawCrew = (c: Canvas, { from, helper, sends, prize }: Acted, { crew, s }: Moment): void => {
   const { dy } = c
-  const ground = front === undefined ? DECK + 2 : WATER
+  const ground = DECK + 2
   for (const { id, place, age, how, t } of crew) {
     const x = from - (RING + 2) * (place + 1)
     if (age > 0 && age < FLIES) {
@@ -265,11 +261,12 @@ export const perform = (c: Canvas, world: World, moment: Moment): void => {
   if ('scene' in world) {
     c.dx = world.left
     c.dy = TOP - lift
-    c.floor = c.dy + WATER - 2
-    c.dy += Math.round(sunk * (TOP + WATER - 12))
+    c.floor = c.dy + FLOOR
+    c.dy += Math.round(sunk * SINKS)
     world.scene(c, moment)
     c.dx = LEFT
-    return drawSurprise(c, world, moment)
+    if (surprise !== undefined) drawSurprise(c, world, SURPRISES[moment.world].draw, surprise)
+    return
   }
   const now = bitOf(world, moment)
   const [play, t] = now === undefined ? [playOf(world, act, moment), age] : [now.bit, now.t]
@@ -277,31 +274,31 @@ export const perform = (c: Canvas, world: World, moment: Moment): void => {
   const aside = 2 * Math.round((ease(land, 0, 1) * ROOM) / 2)
   c.dx = LEFT - aside
   c.dy = TOP - lift
-  // On top of something else there is no line to float in, so then only whole rows show
-  c.floor = c.dy + (lift > 0 || world.front === undefined ? WATER - 2 : WATER)
-  c.dy += Math.round(sunk * (TOP + WATER - 12)) + (world.front === undefined ? WATER - 2 - DECK : 0)
+  c.floor = c.dy + FLOOR
+  c.dy += Math.round(sunk * SINKS) + FLOOR - DECK
   world.behind(c, moment)
-  drawSurprise(c, world, moment)
+  if (surprise !== undefined) drawSurprise(c, world, SURPRISES[moment.world].draw, surprise)
 
   const { dy } = c
   c.dy += down * world.ducks
-  const isChanging = now === undefined && world.bare.includes(act) && world.bare.includes(was)
-  const rest = { ...REST, ...world.rest?.(s) }
-  const wanted = { ...rest, ...play.pose(t, s) }
-  const pose = isChanging ? blend({ ...rest, ...playOf(world, was, moment).pose(age + 1, s) }, wanted, ease(age, 0, 0.25)) : wanted
+  const isChanging = now === undefined && surprise === undefined && world.bare.includes(act) && world.bare.includes(was)
+  const grip = surprise === undefined ? undefined : SURPRISES[moment.world].grabs?.(surprise)
+  const wanted = { ...REST, ...(grip?.pose ?? play.pose(t, s)) }
+  const pose = isChanging ? blend({ ...REST, ...playOf(world, was, moment).pose(age + 1, s) }, wanted, ease(age, 0, 0.25)) : wanted
   // He can't help but look
   if (surprise !== undefined) wanted.x = -1
-  const asked = play.eyes?.(t) ?? 'open'
-  play.under?.(c, t)
+  c.dy += grip?.down ?? 0
+  if (grip === undefined) play.under?.(c, t)
+  const asked = grip?.eyes ?? play.eyes?.(t) ?? 'open'
   const him = clawd(c, HIM, DECK, play === party ? PARTY : world.hat ?? hatFor(seed, new Date().getMonth() === 11), pose, asked === 'open' && s % 4.3 < 0.13 ? 'shut' : asked)
   if (surprise !== undefined && surprise < 1.2) c.letter(HIM + 5, him.top - 3, '!', LINE)
   if (now !== undefined && now.bit !== world.arrives) c.dy += Math.round(BELOW * (1 - ease(t, 0, 0.3) + ease(t, now.bit.lasts - 0.3, now.bit.lasts)))
   // Next to what he left running there is no room for anything else
   const isLeftOn = moment.desk?.shell === 'running' && (act === 'idle' || act === 'done') && now === undefined
-  if (!isLeftOn) play.draw?.(c, { t, s, him, seed })
+  if (!isLeftOn && grip === undefined) play.draw?.(c, { t, s, him, seed })
   c.dy = dy
+  if (surprise !== undefined) drawSurprise(c, world, SURPRISES[moment.world].over, surprise)
   if (isLeftOn) world.leftOn(c, s)
-  world.front?.(c, moment)
 
   drawCrew(c, world, moment)
   if (aside > 0) {
@@ -310,5 +307,4 @@ export const perform = (c: Canvas, world: World, moment: Moment): void => {
     world.goal(c)
     c.dx = LEFT - aside
   }
-  if (lift === 0 && sunk === 0) world.line?.(c, moment)
 }

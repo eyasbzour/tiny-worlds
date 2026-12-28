@@ -1,12 +1,20 @@
 import type { World as Name } from '../../types'
 import { BLUE, CLAY, GOLD, INK, PALE, PAPER, PURPLE, RED, RIM } from '../draw'
+import type { Eyes, Pose } from '../clawd'
 import type { Canvas } from '../draw'
-import { INKS, track } from './play'
+import { HIM, INKS, track } from './play'
 
-// Now and then someone comes by whom nobody expected. They stay behind him and to the left, where the helpers would be.
+// Now and then someone comes by whom nobody expected. They stay behind him and to the left, where the helpers would be. Only the kraken does not.
 
 /** `y` is 0 on the message box's line here, and what is above it is below 0. */
-type Surprise = { lasts: number; draw: (c: Canvas, t: number) => void }
+export type Surprise = {
+  lasts: number
+  draw: (c: Canvas, t: number) => void
+  /** Drawn in front of him. */
+  over?: (c: Canvas, t: number) => void
+  /** What it does to him, while it has him: `down` is how many dots he is pulled down. He lets go of whatever he was doing. */
+  grabs?: (t: number) => { pose: Partial<Pose>; eyes: Eyes; down: number } | undefined
+}
 
 type Rows = readonly string[]
 const mirrored = (rows: Rows): Rows => rows.map(row => [...row].reverse().join(''))
@@ -28,25 +36,67 @@ const CHEESE = ['....yy', '..yyyy', 'yywyyy', 'yyyywy']
 const SINGER = ['p..........p', 'pp.gggggg.pp', '.pggggggggp.', '..cccccccc..', '..ckcccckc..', '..cccccccc..', '..cccccccc..', '.cPPPPPPPPc.', '.PPPPyyPPPP.', 'PPPPPPPPPPPP', 'PPPPPPPPPPPP']
 const TURTLE = ['...GGGGG....', '..GGmGmGG.mm', '.GGGGGGGGGmk', '.mmmmmmmmmmm', '..mm...mm...']
 
+/** When an arm of the kraken comes up beside him, has him, pulls, and spits him out, and when he has landed and is dry again. */
+const COMES = 2.6, HOLDS = 3.5, PULLS = 4.6, SPITS = 6.8, LANDS = 7.6, DRY = 9
+/** How far down he is by then. Higher than he is tall, with a hat. */
+const pulled = (t: number): number => Math.round(track(t, [HOLDS, 0], [PULLS, 2], [PULLS + 0.7, 22], [SPITS, 22], [SPITS + 0.4, -12], [LANDS, 0]))
+/** He is pulled this way and that. */
+const struggles = (t: number): number => (t > HOLDS && t < PULLS + 0.7 ? 2 * (Math.floor(t * 7) % 2) : 0)
+
 export const SURPRISES: Readonly<Record<Name, Surprise>> = {
   // Something large lives down there
   ship: {
-    lasts: 7,
+    lasts: DRY,
     draw: (c, t) => {
       for (const [i, x] of [-40, -14].entries()) {
-        const high = Math.round(track(t, [0.3 + i * 0.4, 0], [1.6 + i * 0.4, 20 - i * 6], [5, 20 - i * 6], [6.2, 0]))
+        const high = Math.round(track(t, [0.3 + i * 0.4, 0], [1.6 + i * 0.4, 20 - i * 6], [5.4, 20 - i * 6], [6.6, 0]))
         for (let j = 0; j < high; j++) {
           const at = x + 2 * Math.round(1.6 * Math.sin(t * 2.4 + Math.floor(j / 4) * 0.7 + i * 2))
           c.rect(at, -j - 1, high - j < 4 ? 2 : 4, 1, PURPLE)
           if (j % 4 === 1 && high - j > 4) c.rect(at + (i === 0 ? 2 : 0), -j - 1, 2, 1, PALE)
         }
       }
-      const up = Math.round(track(t, [1.4, 0], [2.4, 8], [4.8, 8], [5.6, 0]))
+      const up = Math.round(track(t, [1.4, 0], [2.4, 8], [5.6, 8], [6.4, 0]))
       c.rect(-32, -up, 12, up, PURPLE)
       c.rect(-30, -up - 2, 8, up > 2 ? 2 : 0, PURPLE)
       if (up > 5 && t % 1.7 > 0.15) for (const x of [-30, -24]) {
         c.rect(x, -up + 1, 2, 3, PAPER)
         c.rect(x + 1, -up + 2, 1, 2, INK)
+      }
+    },
+    over: (c, t) => {
+      const [aside, down] = [struggles(t), pulled(t)]
+      if (t > COMES && t < PULLS + 1) {
+        // Up beside him, and then around him
+        const high = Math.round(track(t, [COMES, 0], [COMES + 0.5, 14], [HOLDS - 0.2, 14], [HOLDS, 5]))
+        for (let j = 0; j < high; j++) {
+          const x = 24 + (high > 6 ? 2 * Math.round(Math.sin(t * 5 + Math.floor(j / 4))) : 0)
+          c.rect(x, down - j - 1, high - j < 4 && high > 6 ? 2 : 4, 1, PURPLE)
+          if (j % 4 === 1 && high - j > 4) c.rect(x, down - j - 1, 2, 1, PALE)
+        }
+        const long = Math.round(track(t, [HOLDS - 0.2, 0], [HOLDS + 0.2, 20]))
+        if (long > 0) c.rect(26 - long + aside, down - 4, long, 3, PURPLE)
+        if (long > 19) c.rect(HIM - 2 + aside, down - 7, 2, 3, PURPLE)
+      }
+      // All that is left of him for a while
+      if (t > PULLS + 0.6 && t < SPITS) for (let i = 0; i < 3; i++) {
+        const p = (t * 1.3 + i / 3) % 1
+        c.rect(HIM + 2 + i * 4, -2 - Math.round(6 * p), 2, 2, p < 0.7 ? PALE : BLUE)
+      }
+      if (t > SPITS + 0.2) for (let i = 0; i < 5; i++) {
+        const p = (t * 1.5 + i / 5) % 1
+        c.rect(HIM - 2 + i * 4, Math.round(-12 + 11 * p) + Math.min(0, down), 1, 2, BLUE)
+      }
+    },
+    grabs: t => {
+      if (t < COMES) return undefined
+      const isUp = t > SPITS && t < LANDS
+      const shakes = t > LANDS + 0.4 && t < DRY - 0.5 ? 2 * (Math.floor(t * 9) % 2) : 0
+
+      return {
+        pose: { x: t < HOLDS ? 1 : 0, lean: struggles(t) + shakes, up: t < HOLDS && t < COMES + 0.2 ? 2 : 0, left: t < LANDS ? 4 : 0, right: t < LANDS ? 4 : 0, squash: track(t, [LANDS - 0.05, 0], [LANDS + 0.1, 3], [LANDS + 0.4, 0]) },
+        eyes: isUp || shakes > 0 || (t > HOLDS && t < PULLS && t % 0.6 < 0.3) ? 'shut' : t > DRY - 0.5 ? 'happy' : 'open',
+        down: pulled(t),
       }
     },
   },

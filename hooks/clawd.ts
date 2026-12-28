@@ -97,7 +97,9 @@ const head = (c: Canvas, x: number, floor: number, i: number, s: number, mood: M
   else if ((s + i) % 3.1 > 0.14) for (const eye of [3, 6]) c.rect(x + eye, y - 8, 1, 2, INK)
 }
 /** In a swimming ring, which loses its air if things go wrong. */
-export const swimmer: Little = (c, x, y, i, s, mood) => {
+export const swimmer: Little = (c, x, ground, i, s, mood) => {
+  // All of the ring is above the line
+  const y = ground - 2
   const color = coatOf(i)
   const flat = mood.how === 'failed' ? Math.min(2, Math.floor(mood.t * 3)) : 0
   head(c, x, y + flat, i, s, mood)

@@ -95,7 +95,6 @@ test('follows a turn, floats up on notices and queued messages, and goes when it
     expect(now === last).toBe(false)
     last = now
   }
-  // The ship is in the line itself, so its last row is that of the line
   for (let i = 0; (await worldNow()) !== 'ship'; i++) await $.turn.start({ text: 'hi', turnId: `s${i}` })
   await ship.resize({ columns: COLUMNS, rows: ROWS, in: 'stage' })
 
@@ -111,14 +110,14 @@ test('follows a turn, floats up on notices and queued messages, and goes when it
     return last
   }
   // The message box's own line, and chat text, are no reason to move
-  expect(await lowest([[9, 1, 'conversation'], [2, 5, 'conversation']])).toBe(9)
+  expect(await lowest([[9, 1, 'conversation'], [2, 5, 'conversation']])).toBe(8)
   expect(await lowest([[8, 1, 'interface']])).toBe(7)
   expect(await lowest([[3, 2, 'interface'], [6, 1, 'interface'], [8, 1, 'interface']])).toBe(2)
   // A notice with a queued message just above it, too close for him to fit in between
   expect(await lowest([[8, 1, 'interface'], [5, 1, 'interface']])).toBe(4)
   // No room for his head
   expect(await lowest([[0, 9, 'interface']])).toBe(-1)
-  expect(await lowest([])).toBe(9)
+  expect(await lowest([])).toBe(8)
 
   await $.command.run({ command: 'world', args: 'off', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })
   expect(await ship.find({ type: 'Client' })).toBe(undefined)
