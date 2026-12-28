@@ -22,14 +22,14 @@ In the desktop app, click **+** next to the message box in the Code tab, then **
 
 | Type | What happens |
 |---|---|
-| `/world` | Mixes all the worlds that are on, one per message |
+| `/world` | Picks a world at random and stays there in this session. Type it again for another one |
 | `/world ship` | Stays on the ship in this session |
 | `/world pin ship` | Stays on the ship here and in every session you start from now on. `/world pin` pins the world he is in |
 | `/world unpin` | Lets go of the pin and mixes them again |
 | `/world save` | Keeps what you chose in this session, the order and the worlds that are off, for every session you start from now on |
 | `/world demo ship` | Plays every scene of the ship, in about two minutes, or until your next message. He doesn't follow Claude meanwhile, and nothing is saved. `/world demo` plays the world he is in |
 | `/world order ship farm wizard` | Goes through these in this order, one per message, then starts over. You can name a world more than once |
-| `/world random` | The same as `/world` |
+| `/world random` | Mixes all the worlds that are on, one per message. New sessions do this too, unless you saved something else |
 | `/world only ship farm` | Turns every other world off |
 | `/world off cave train` | Turns these off |
 | `/world on cave` | Turns it back on. `/world on all` turns on everything |

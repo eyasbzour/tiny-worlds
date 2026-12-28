@@ -195,12 +195,15 @@ test('keeps to the worlds and the order that were chosen, and has someone come b
   expect(await world('list')).toMatch(/kitchen \(now\) \(off\), .*\nStaying in this session: kitchen/)
   expect(await world('pin ship farm')).toMatch(/world order ship farm/)
   expect(await world('ship farm')).toMatch(/world order ship farm/)
-  // Naming one stays there and plays nothing, and nothing at all mixes them again
+  // Naming one stays there and plays nothing, nothing at all stays in any other one that is on, and random mixes them again
   expect(await world('ship')).toMatch(/^Staying in this session: ship/)
   expect((await stage.find({ type: 'Client' }))?.props.props).toMatchObject({ world: 'ship' })
   expect(((await stage.find({ type: 'Client' }))?.props.props as { label?: string }).label).toBe(undefined)
   expect(new Set(await worlds(4))).toEqual(new Set(['ship']))
-  expect(await world('')).toMatch(/^Mixed at random.* New sessions stay on kitchen\.$/)
+  const [, any = ''] = /^Staying in this session: (wizard|train)\./.exec(await world('')) ?? []
+  expect(new Set(await worlds(4))).toEqual(new Set([any]))
+  expect(await world('')).toMatch(any === 'train' ? /: wizard\./ : /: train\./)
+  expect(await world('random')).toMatch(/^Mixed at random.* New sessions stay on kitchen\.$/)
   expect(new Set(await worlds(20))).toEqual(new Set(['wizard', 'train']))
   // None of that is for other sessions
   expect(kept).toEqual({ off: [], order: ['kitchen'] })
@@ -252,7 +255,7 @@ test('starts where he is pinned, and stays as he is when another session pins hi
   kept = 'ship'
   expect(await next('b')).toBe('farm')
   // Mixing them here leaves the pin alone and isn't undone by it
-  await $.command.run({ command: 'world', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })
+  await $.command.run({ command: 'world', args: 'random', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 120 } })
   expect(new Set([await next('c'), await next('d'), await next('e')]).size > 1).toBe(true)
   await stage.unmount()
 })

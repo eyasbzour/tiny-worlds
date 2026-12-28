@@ -1,6 +1,6 @@
 {
   "name": "tiny-worlds",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "A tiny Clawd above your message box acts out what Claude is doing, in eleven animated worlds, from a pirate ship to a wizard's tower. Mix them all, or save your favorites for every new session, and watch for surprise visitors. Uses no tokens.",
   "author": { "name": "eyasbzour" },
   "license": "MIT",

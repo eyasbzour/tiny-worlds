@@ -17,7 +17,7 @@ export const startOf = (saved: unknown, pin: unknown, choice: unknown): Choice =
 }
 
 /** Where he is next: the next one in the order, or else any that is on, but not the same twice in a row. */
-export const worldFor = ({ world, place = 0 }: Scene, choice: Choice): World => {
+export const worldFor = ({ world, place = 0 }: Pick<Scene, 'world' | 'place'>, choice: Choice): World => {
   const { order } = choice
   if (order.length > 0) return order[place % order.length] ?? world
   const on = onOf(choice)
@@ -30,7 +30,7 @@ export const tell = (choice: Choice): string => {
   const { off, order } = choice
   const on = onOf(choice)
   const now =
-    order.length === 1 ? `Staying in this session: ${order[0]}. Type /world to mix them again.`
+    order.length === 1 ? `Staying in this session: ${order[0]}. Type /world for another one, or /world random to mix them.`
     : order.length > 1 ? `In this session in this order, one per message: ${order.join(', ')}.`
     : on.length === 1 ? `Only ${on[0]} is on.`
     : `Mixed at random, one per message: ${on.join(', ')}.`
@@ -53,8 +53,10 @@ export const list = (choice: Choice, now: World): string => {
 
 /** What becomes of the choice with what was typed after `/world`, or why nothing does. `now` is the world he is in. */
 export const choose = (was: Choice, words: readonly string[], now: World): Choice | string => {
-  const [first = 'random'] = words
-  if (words.length <= 1 && (first === 'random' || first === 'unpin')) return { ...was, order: [] }
+  const [first] = words
+  // Any other one that is on, to stay in
+  if (first === undefined) return { ...was, order: [worldFor({ world: now }, { ...was, order: [] })] }
+  if (words.length === 1 && (first === 'random' || first === 'unpin')) return { ...was, order: [] }
   if (words.length === 1 && first === 'pin') return choose(was, ['pin', now], now)
   if (words.length === 1 && isWorld(first)) return choose(was, ['pin', first], now)
   if (words.every(isWorld)) return `To go through these in turn, type /world order ${words.join(' ')}`

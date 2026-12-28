@@ -161,7 +161,7 @@ const hasRoom = (viewport: RenderViewport | undefined): boolean => viewport?.isF
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'world', description: `Choose the tiny worlds. /world mixes them, /world ship stays there in this session, /world pin ship in every new one too until /world unpin, /world save keeps all that was chosen here for new ones, /world order ship farm goes through them, /world demo ship plays every scene of it, /world only, off or on with names says which may come in this session, /world list names them all, /world off and on hides and shows him. There are ${NAMES.join(', ')}.`, argumentHint: '[name | demo | pin | unpin | save | order | random | only | off | on | list]', immediate: true }).catch(() => undefined)
+    await $.command.register({ name: 'world', description: `Choose the tiny worlds. /world picks one at random and stays there in this session, /world ship stays on the ship, /world random mixes them, one per message, /world pin ship in every new one too until /world unpin, /world save keeps all that was chosen here for new ones, /world order ship farm goes through them, /world demo ship plays every scene of it, /world only, off or on with names says which may come in this session, /world list names them all, /world off and on hides and shows him. There are ${NAMES.join(', ')}.`, argumentHint: '[name | demo | pin | unpin | save | order | random | only | off | on | list]', immediate: true }).catch(() => undefined)
     isInTerminal = e.surface === 'terminal'
     if (isInTerminal && (await blocksOf($)) === 'halves') void lookAround($).catch(() => undefined)
     // A reload may come in the middle of anything, so he starts at rest.
