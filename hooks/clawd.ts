@@ -117,22 +117,6 @@ const head = (c: Canvas, x: number, floor: number, i: number, s: number, mood: M
   else if (mood.how === 'done') for (const eye of [3, 6]) c.rect(x + eye, y - 8, 1, 1, INK)
   else if ((s + i) % 3.1 > 0.14) for (const eye of [3, 6]) c.rect(x + eye, y - 8, 1, 2, INK)
 }
-/** In a swimming ring, which loses its air if things go wrong. */
-export const swimmer: Little = (c, x, ground, i, s, mood) => {
-  // All of the ring is above the line
-  const y = ground - 2
-  const color = coatOf(i)
-  const flat = mood.how === 'failed' ? Math.min(2, Math.floor(mood.t * 3)) : 0
-  head(c, x, y + flat, i, s, mood)
-  // It comes up a little around him, and has two light patches
-  if (flat === 0) {
-    c.rect(x + 1, y - 4, 8, 1, color)
-    c.rect(x + 2, y - 4, 6, 1, CLAY)
-  }
-  c.rect(x, y - 3 + flat, RING, 2 - Math.min(1, flat), color)
-  c.rect(x + 1, y - 1, RING - 2, 1, color)
-  for (const patch of [2, 6]) c.rect(x + patch, y - 3 + flat, 2, 3 - flat, PAPER)
-}
 /** One that looks out from behind something, which is drawn by `base` in a color of its own. `hat` is the color of what it wears, if that isn't the same. */
 const behind = (base: (c: Canvas, x: number, y: number, color: string, mood: Mood) => void, hat?: (color: string, mood: Mood) => string, wide = 6): Little => (c, x, y, i, s, mood) => {
   const color = coatOf(i)
@@ -140,6 +124,12 @@ const behind = (base: (c: Canvas, x: number, y: number, color: string, mood: Moo
   c.rect(x + 2, y - 12 - hopOf(mood), wide, 2, hat?.(color, mood) ?? color)
   base(c, x, y, color, mood)
 }
+/** In a barrel, whose hoops come off if things go wrong. */
+export const stowaway = behind((c, x, y, color, { how }) => {
+  c.rect(x, y - 6, RING, 6, BROWN)
+  if (how === 'failed') c.rect(x + 4, y - 6, 2, 4, DARK)
+  else for (const up of [6, 2]) c.rect(x, y - up, RING, 2, color)
+})
 /** With a helmet, in a hole in the ground. */
 export const digger = behind((c, x, y) => c.rect(x, y - 4, RING, 4, STONE), (color, { how }) => (how === 'failed' ? GRAY : color))
 /** With a beret, behind a pot of paint. */

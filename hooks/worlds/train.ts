@@ -1,5 +1,5 @@
 import { CAP, passenger } from '../clawd'
-import { BLUE, BROWN, DARK, GOLD, GRAY, GREEN, INK, LINE, PALE, PAPER, RED, RIM, WOOD } from '../draw'
+import { BLUE, BROWN, CLAY, GOLD, GRAY, GREEN, INK, LINE, PALE, PAPER, RED, RIM, SOOT, WOOD } from '../draw'
 import type { Canvas } from '../draw'
 import { ASLEEP, cheers, DECK, HIM, INKS, jumps, pileAt, puffs, rests, strides, track } from './play'
 import type { Moment, Play, World } from './play'
@@ -61,17 +61,31 @@ const edit: Play = {
   },
 }
 
+/** The two sides of his signal: a hand for stop, and a triangle for go. It goes up and down by whole characters, or its edge would be ragged. */
+const STOP = [
+  '..oooooooo..', '.oooooooooo.', '.ooopopopoo.', 'oooopopopooo',
+  'oopopopopooo', 'oopopopopooo', 'oopppppppooo', 'oopppppppooo',
+  'oooopppppooo', '.ooopppppoo.', '.oooooooooo.', '..oooooooo..',
+]
+const GO = [
+  '..oooooooo..', '.oooooooooo.', '.oooppooooo.', 'ooooppoooooo',
+  'ooooppppoooo', 'ooooppppppoo', 'ooooppppppoo', 'ooooppppoooo',
+  'ooooppoooooo', '.oooppooooo.', '.oooooooooo.', '..oooooooo..',
+]
 /** Seconds from one departure to the next, and when he blows his whistle. */
 const LEAVES = 5.4, BLOWS = 1.6, STOPS = 3.4
 const command: Play = {
-  pose: t => ({ x: 1, right: track(t % LEAVES, [0.4, 0], [1.1, 5], [STOPS + 0.4, 5], [STOPS + 1.1, 0]) }),
+  pose: t => ({ x: 1, right: track(t % LEAVES, [0.4, -1], [1.1, 3], [STOPS + 0.4, 3], [STOPS + 1.1, -1]) }),
   eyes: t => (t % LEAVES > BLOWS && t % LEAVES < STOPS ? 'shut' : 'open'),
   draw: (c, { t, him: { hand: [x, y] } }) => {
     const p = t % LEAVES
-    // The signal in his hand
-    c.rect(x + 2, y - 3, 2, 5, WOOD)
-    c.disc(x + 3, y - 7, 4, PAPER)
-    c.disc(x + 3, y - 7, 3, p > 1.1 && p < STOPS + 0.4 ? GREEN : RED)
+    // The signal, and his hand around its handle, which shows above and below that
+    const grip = 2 * Math.round(y / 2)
+    const top = grip > 5 ? -8 : -12
+    c.rect(24, top + 12, 2, grip + 4 - top - 12, WOOD)
+    c.rect(x + 2, grip, 24 - x, 2, CLAY)
+    const isGo = p > 1.1 && p < STOPS + 0.4
+    c.sprite(20, top, isGo ? GO : STOP, { o: PAPER, p: isGo ? GREEN : RED })
     if (p < BLOWS || p > STOPS) return
     // The whistle and its sound each fill half a character, or they would smear
     c.rect(20, 6, 4, 2, GOLD)
@@ -133,11 +147,9 @@ const stuck: Play = {
   eyes: t => (t % 4 > 3.2 ? 'shut' : 'open'),
   draw: (c, { t }) => {
     c.rect(26, 0, 2, 12, GRAY)
-    c.rect(24, -8, 6, 8, INK)
-    c.rect(24, -8, 6, 1, GRAY)
-    c.rect(24, -1, 6, 1, GRAY)
-    c.rect(26, -6, 2, 2, t % 1.4 < 1 ? RED : DARK)
-    c.rect(26, -3, 2, 1, '#22402f')
+    c.rect(24, -12, 6, 12, SOOT)
+    c.rect(26, -10, 2, 2, t % 1.4 < 1 ? RED : INK)
+    c.rect(26, -4, 2, 2, INK)
   },
 }
 

@@ -216,8 +216,8 @@ type Acted = {
   behind: (c: Canvas, moment: Moment) => void
   /** One of the helpers. Where he stands on the line itself, that hides the last two dots of it. */
   helper: Little
-  /** Where he gets to when the work is done. */
-  goal: (c: Canvas) => void
+  /** Where he gets to when the work is done, unless that is already in `behind`. */
+  goal?: (c: Canvas) => void
 }
 
 /** Seconds of rest before he is bored for the first time, and from one time to the next; and the same for thinking too long. */
@@ -332,7 +332,7 @@ export const perform = (c: Canvas, world: World, moment: Moment): void => {
   if (isLeftOn) world.leftOn(c, s)
 
   drawCrew(c, world, moment)
-  if (aside > 0) {
+  if (aside > 0 && world.goal !== undefined) {
     // It comes in from the edge while he moves over
     c.dx = LEFT + ROOM - 2 * aside
     world.goal(c)

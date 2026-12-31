@@ -1,13 +1,13 @@
-import { swimmer } from '../clawd'
-import { BLUE, CLAY, GOLD, GRAY, GREEN, INK, LINE, PALE, PAPER, RED, RIM, SAND, WOOD } from '../draw'
+import { stowaway } from '../clawd'
+import { BLUE, BROWN, GOLD, GRAY, GREEN, INK, LINE, PALE, PAPER, PURPLE, RED, RIM, SAND, STONE, WOOD } from '../draw'
 import type { Canvas } from '../draw'
 import { ASLEEP, bubble, cheers, DECK, HIM, INKS, jumps, lines, pileAt, rests, track, visit, writing } from './play'
-import type { Bit, Play, World } from './play'
+import type { Bit, Moment, Play, World } from './play'
 
-/** Darker than any paper or hat, so that the sail stays behind him. */
-const SAIL = '#b9ab8c'
-const FOG = '#55625d', GLASS = '#2c3a66'
+const FOG = '#55625d', GLASS = '#2c3a66', SKY = '#8cc3e6', DULL = '#6f7f88', SEA = '#24618a', FOAM = '#4f93b8', SLATE = '#33475c'
 const LEFT_SIDE = -6
+/** How far the ship leans, from -1 to 1. */
+const roll = (s: number): number => Math.sin(s * 0.9)
 
 // ---- What he does ----
 
@@ -16,22 +16,17 @@ const think: Play = {
   draw: (c, { t }) => bubble(c, t, 22, -8),
 }
 
-/** How many dots the far end of the telescope is lower than his eye. */
-const aim = (t: number): number => track(t % 6.4, [1.6, 0], [2.1, -4], [4.8, -4], [5.4, 0])
+/** A chart on the wall, on which the route to the cross draws itself. */
+const ROUTE = [[24, 2], [26, 1], [28, 1], [30, 3], [32, 1]] as const
 const readAct: Play = {
-  pose: t => ({ right: 1 - Math.round(aim(t) / 4) }),
-  eyes: () => 'wink',
-  draw: (c, { t, him: { eye: [x, y] } }) => {
-    // Pulled out in one go
-    const long = Math.round(track(t, [0.15, 4], [0.4, 14]))
-    const at = (i: number): number => y + Math.round((aim(t) * i) / 12)
-    for (let i = 0; i < long; i++) {
-      const isEnd = i > long - 3
-      c.rect(x + i, at(i) - (isEnd ? 1 : 0), 1, isEnd ? 3 : 2, isEnd ? PALE : i < 2 ? GOLD : GRAY)
-    }
-    // His arm goes along under it, and his hand around it
-    const [from, to] = [HIM + 12 - x, HIM + 16 - x]
-    for (let i = from; i < to + 2 && long > to + 4; i++) c.rect(x + i, i < to ? at(i) + 2 : at(i), 1, i < to ? 2 : 4, CLAY)
+  pose: t => ({ x: 1, right: Math.floor(t) % 3 === 0 ? 3 : 1 }),
+  draw: (c, { t }) => {
+    c.rect(22, -8, 14, 14, SAND)
+    for (const y of [-8, 4]) c.rect(22, y, 14, 2, WOOD)
+    c.rect(22, -6, 6, 2, GREEN)
+    c.rect(22, -4, 4, 2, GREEN)
+    ROUTE.forEach(([x, y], i) => t % 5 > 0.4 + i * 0.4 && c.rect(x, y, 1, 1, INK))
+    if (t % 5 > 2.8) c.sprite(30, -4, ['r..r', '.rr.', '.rr.', 'r..r'], INKS)
   },
 }
 
@@ -45,6 +40,7 @@ const blowAt = (t: number): readonly [number, number] => {
 }
 /** The hammer raised, on its way, and down. */
 const UP = ['LLLLL', 'LLLLL', '..w..', '..w..', '..w..', '..w..'], HALF = ['..LL..', '.LLLL.', '..LLLL', '..wLL.', '.w....', 'w.....'], FLAT = ['....LL', 'wwwwLL', '....LL', '....LL']
+/** The ship has a leak, and he nails it shut. */
 const edit: Play = {
   pose: t => {
     const [n, p] = blowAt(t)
@@ -54,6 +50,11 @@ const edit: Play = {
   draw: (c, { t, him: { hand: [x, y] } }) => {
     const [n, p] = blowAt(t)
     const sticks = STICKS[p < LANDS ? n : n + 1] ?? 0
+    c.rect(22, DECK - 1, 12, 1, BLUE)
+    for (let i = 0; i < 3; i++) {
+      const u = (t * 1.5 + i / 3) % 1
+      c.rect(30 + 2 * Math.round(2 * u), Math.round(DECK - 2 - 24 * u * (1 - u)), 1, 2, BLUE)
+    }
     if (sticks > 0) c.rect(26, DECK - sticks, 2, sticks, LINE)
     c.rect(25, DECK - sticks - 1, 4, 1, PALE)
     if (p > LANDS && p < 0.72) c.sprite(x + 2, y - 1, FLAT, INKS)
@@ -64,7 +65,7 @@ const edit: Play = {
 
 /** Seconds from lighting one shot to the next, and when in that it goes off. */
 const SHOT = 4, BOOM = 1.7
-const CANNON = ['.ggggggggll', 'gggggggggll', 'gggggggggll', '.gggwwggg..', '...wrrw....', '...wrrw....', '....ww.....']
+const CANNON = ['.gggggggll', 'ggggggggll', 'ggggggggll', '.gggwwggg.', '...wrrw...', '...wrrw...', '....ww....']
 const command: Play = {
   pose: t => {
     const p = t % SHOT
@@ -76,40 +77,29 @@ const command: Play = {
   draw: (c, { t }) => {
     const p = t % SHOT
     const since = p - BOOM
-    c.sprite(23 - (since > 0 ? track(since, [0, 2], [0.4, 0]) : 0), 5, CANNON, { ...INKS, r: RIM })
+    c.sprite(22 - (since > 0 ? track(since, [0, 2], [0.4, 0]) : 0), 5, CANNON, { ...INKS, r: RIM })
+    // The hull, and the port in it that he shoots through
+    for (const [y, high] of [[-12, 16], [8, 4]] as const) {
+      c.rect(30, y, 4, high, BROWN)
+      for (let up = y; up < y + high; up += 4) c.rect(30, up, 4, 1, WOOD)
+    }
     // The fuse, and what comes of it
-    if (p < BOOM && p > 0.3) c.rect(24, 3 + (Math.floor(t * 8) % 2), 1, 1, GOLD)
-    if (since > 0 && since < 0.12) c.disc(35, 6, 2, GOLD)
-    if (since > 0.12 && since < 0.9) c.disc(34 + since * 2, 6 - since * 5, since < 0.55 ? 2 : 1, PALE)
+    if (p < BOOM && p > 0.3) c.rect(23, 3 + (Math.floor(t * 8) % 2), 1, 1, GOLD)
+    if (since > 0 && since < 0.12) c.disc(34, 6, 1, GOLD)
+    if (since > 0.12 && since < 0.9) c.rect(34, 2 * Math.round((5 - since * 6) / 2), 2, since < 0.55 ? 4 : 2, PALE)
   },
 }
 
-/** Seconds from one cast to the next, when something bites, and when he pulls it out. */
-const CAST = 6, BITES = 3, PULLS = 3.6
-const CATCHES: readonly (readonly string[])[] = [
-  ['.bb.', 'bkbb', 'bbbb', '.bb.', 'b..b'], // a fish
-  ['ww..', 'ww..', 'wwww', 'wwww'], // a boot
-  ['.ll.', '.pp.', 'pppp', 'pppp', 'pppp'], // a bottle
-]
+/** He looks out of the porthole, where there is more to see than usual: a whale, a ship and a lighthouse. Seconds for each. */
+const PASSES = 4
+const OUTSIDE = [
+  ['.pp..pp.', '.pp..pp.', '...pp...', '...pp...', '.ssss.ss', '.ssss.ss', 'ssssssss', 'ssssssss'],
+  ['...pp...', '...pppp.', '...pppp.', '...pppp.', 'wwwwwwww', 'wwwwwwww', '.wwwwww.', '.wwwwww.'],
+  ['..yyyy..', '..yyyy..', '..rrrr..', '..rrrr..', '..pppp..', '..pppp..', 'gggggggg', 'gggggggg'],
+] as const
 const web: Play = {
-  pose: t => {
-    const p = t % CAST
-    return { right: track(p, [PULLS, 0], [PULLS + 0.3, 3], [CAST - 0.4, 3], [CAST, 0]), lean: track(p, [BITES, 0], [BITES + 0.2, 2], [PULLS, 2], [PULLS + 0.2, -2], [PULLS + 0.7, 0]), x: 1 }
-  },
-  eyes: t => (t % CAST > PULLS + 0.4 && t % CAST < CAST - 0.5 ? 'happy' : 'open'),
-  draw: (c, { t, seed, him: { hand: [x, y] } }) => {
-    const p = t % CAST
-    const tip = track(p, [0, 3], [BITES, 3], [BITES + 0.2, 5], [PULLS, 5], [PULLS + 0.3, 0], [CAST - 0.4, 0], [CAST, 3])
-    c.line(x + 2, y, 30, tip, RIM)
-    const isOut = p > PULLS && p < CAST - 0.4
-    const end = isOut ? track(p, [PULLS, DECK], [PULLS + 0.4, 6]) : DECK - 4 + (p > BITES ? Math.floor(p * 10) % 2 : 0)
-    c.rect(30, tip + 1, 1, Math.max(0, end - tip - 1), LINE)
-    if (isOut) c.sprite(29, end, CATCHES[(Math.floor(t / CAST) + seed) % CATCHES.length] ?? [], INKS)
-    else {
-      c.rect(30, end, 2, 2, RED)
-      c.rect(30, end + 2, 2, 2, PAPER)
-    }
-  },
+  pose: t => ({ x: -1, left: 3, lean: -2, right: Math.floor(t / PASSES) % OUTSIDE.length === 1 ? 2 + Math.sin(t * 5) : 0 }),
+  eyes: t => (t % PASSES > 1 && t % PASSES < 3 ? 'happy' : 'open'),
 }
 
 const reply: Play = {
@@ -128,26 +118,21 @@ const compact: Play = {
   },
 }
 
-/** The wheel, as it turns. */
-const WHEEL = [
-  ['...rrrr...', '.rr.rr.rr.', '.r..rr..r.', 'r...rr...r', 'rrrryyrrrr', 'rrrryyrrrr', 'r...rr...r', '.r..rr..r.', '.rr.rr.rr.', '...rrrr...'],
-  ['...rrrr...', '.rr....rr.', '.rrr..rrr.', 'r..rrrr..r', 'r...yy...r', 'r...yy...r', 'r..rrrr..r', '.rrr..rrr.', '.rr....rr.', '...rrrr...'],
-] as const
-/** He steers. */
-const idle = rests(s => ({ x: 1, right: 1 + Math.round(2 * Math.sin(s * 0.9)) }), (c, { t, s }) => {
+const LANTERN = ['gggggg', 'gggggg', 'gyyyyg', 'gyppyg', 'gyppyg', 'gyyyyg', 'gggggg', 'gggggg']
+/** He sways with the ship, and the lantern the other way. */
+const idle = rests(s => ({ lean: 2 * Math.round(roll(s) * 0.8) }), (c, { t, s }) => {
   if (t > ASLEEP) return
-  c.rect(25, DECK - 3, 2, 3, WOOD)
-  c.rect(23, DECK - 1, 6, 1, WOOD)
-  c.sprite(21, -1, WHEEL[Math.floor(2 * Math.sin(s * 0.9) + 4) % 2] ?? WHEEL[0], { r: RIM, y: GOLD })
+  const x = 28 - 2 * Math.round(roll(s) * 1.4)
+  for (const [at, y] of [[28, -12], [x, -10]] as const) c.rect(at, y, 2, 2, LINE)
+  c.sprite(x - 2, -8, LANTERN, INKS)
 })
 
-/** Fog, and his horn in it. */
+/** There is fog outside, and he blows his horn. */
 const HORN = ['.....yy', 'wyyyyyy', 'wyyyyyy', '.....yy']
 const stuck: Play = {
   pose: t => ({ right: 1, x: 1, squash: t % 2.4 > 0.4 && t % 2.4 < 1.2 ? 1 : 0 }),
   eyes: t => (t % 2.4 > 0.4 && t % 2.4 < 1.2 ? 'shut' : 'open'),
   draw: (c, { t, him: { hand: [x, y] } }) => {
-    for (const [i, row] of [-10, -4].entries()) c.rect(2 * Math.round(10 + 2.5 * Math.sin(t * 0.7 + i * 2)) + i * 4, row, 12, 2, FOG)
     c.sprite(x + 2, y - 2, HORN, INKS)
     if (t % 2.4 > 0.4 && t % 2.4 < 1.2) for (const dy of [-3, 0, 3]) c.rect(x + 11 + 2 * (Math.floor(t * 8) % 2), y + dy, 2, 1, GOLD)
   },
@@ -155,17 +140,12 @@ const stuck: Play = {
 
 // ---- Now and then ----
 
-/** Over the rail, and dripping wet. */
+/** Down a rope through the hatch, which is pulled up again. */
 const arrives: Bit = {
-  lasts: 2.4,
-  pose: t => ({ up: track(t, [0, -14], [0.5, -8], [0.8, -8], [1.2, 4], [1.45, 0]), squash: track(t, [1.4, 0], [1.5, 2], [1.7, 0]), lean: t > 1.7 && t < 2.2 ? 2 * (Math.floor(t * 10) % 2) : 0 }),
-  eyes: t => (t < 0.9 ? 'open' : t > 1.6 && t < 2.2 ? 'shut' : 'happy'),
-  draw: (c, { t }) => {
-    if (t > 0.9) for (let i = 0; i < 5; i++) {
-      const u = (t * 1.6 + i / 5) % 1
-      c.rect(5 + i * 4 + (t > 1.7 ? (i - 2) * 2 * u : 0), Math.round(1 + 10 * u), 1, 2, BLUE)
-    }
-  },
+  lasts: 2,
+  pose: t => ({ up: 2 * Math.round(track(t, [0, 26], [0.8, 0]) / 2), right: track(t, [0.8, 5], [1.1, 0]), squash: track(t, [0.75, 0], [0.9, 2], [1.2, 0]), x: t < 0.9 ? 1 : 0 }),
+  eyes: t => (t > 1.1 ? 'happy' : 'open'),
+  draw: (c, { t }) => c.rect(22, -24, 2, Math.round(track(t, [1.1, 36], [1.9, 0])), RIM),
 }
 /** The compass goes round and round, and in the end so does he. */
 const broods: Bit = {
@@ -182,7 +162,7 @@ const broods: Bit = {
     if (t > 3.2 && t < 4.7) for (let i = 0; i < 3; i++) c.rect(13 + 2 * Math.round(4 * Math.cos(t * 5 + i * 2.1)), top - 3 + Math.round(Math.sin(t * 5 + i * 2.1)), 2, 1, GOLD)
   },
 }
-/** The deck needs a scrub. */
+/** Some water always gets in. */
 const mop: Bit = {
   lasts: 5,
   pose: t => ({ x: 1, right: 1 + Math.sin(t * 5), left: 1 }),
@@ -193,23 +173,73 @@ const mop: Bit = {
     if (Math.sin(t * 5) > 0.6) c.rect(at + 4, DECK - 4, 1, 1, BLUE)
   },
 }
-/** All that waiting, for a boot. */
-const boot: Bit = { ...web, lasts: CAST, eyes: t => (t > PULLS + 0.5 && t < CAST - 0.5 ? 'shut' : 'open'), draw: (c, at) => web.draw?.(c, { ...at, seed: 1 }) }
+/** A rat has found the biscuits. */
+const RAT = ['......s.s.', '..sssssss.', '.ssssssksp', 's.s.s.s...']
+const rat: Bit = {
+  lasts: 5,
+  pose: t => ({ x: 1, up: t > 1 && t < 1.2 ? 2 : 0, right: t > 3 && t < 4 ? 3 + Math.sin(t * 9) : 0 }),
+  eyes: t => (t > 3 ? 'happy' : 'open'),
+  draw: (c, { t }) => {
+    c.rect(24, DECK - 2, 2, 2, RIM)
+    const x = 2 * Math.round(track(t, [0.5, 36], [1.4, 26], [3.6, 26], [4.5, 36]) / 2)
+    // It eats facing him, and hops a little as it does
+    c.sprite(x, DECK - RAT.length - (t > 1.6 && t < 3.4 ? Math.floor(t * 6) % 2 : 0), RAT.map(row => [...row].reverse().join('')), { s: STONE, k: INK, p: PAPER })
+  },
+}
 
 // ---- The ship ----
 
-/** Clawd himself, on the sail. */
-const EMBLEM = ['rrrrrr', 'r.rr.r', 'rrrrrr', '.r..r.']
-const mast = (c: Canvas, s: number, isWindy: boolean): void => {
-  c.rect(0, -10, 2, DECK + 10, RIM)
-  c.rect(-2, DECK - 1, 6, 1, WOOD)
-  // The wind comes from behind, so the flag and the sail both go forward
-  c.rect(2, -10, 4, 2, RED)
-  c.rect(isWindy && Math.floor(s * 3) % 2 === 0 ? 6 : 4, -9, 2, 1, RED)
-  for (let i = 0; i < 10; i++) c.rect(LEFT_SIDE + (i > 1 && i < 8 ? 2 : 0), -7 + i, 12, 1, SAIL)
-  c.sprite(-1, -4, EMBLEM, INKS)
+/** The porthole. Its edges are those of characters, and none of these has the glass, the rim and nothing in it at once, or it would be ragged. */
+const PORT = [
+  '....rrrrrrrr....', '...rrrrrrrrrr...', '..rroooooooorr..', '.rrroooooooorrr.',
+  'rroooooooooooorr', 'rroooooooooooorr', 'rroooooooooooorr', 'rroooooooooooorr',
+  'wwooooooooooooww', 'wwooooooooooooww', 'wwooooooooooooww', 'wwooooooooooooww',
+  '.wwwoooooooowww.', '..wwooooooooww..', '...wwwwwwwwww...', '....wwwwwwww....',
+]
+/** Its top left dot, and where the horizon is. */
+const [PORT_X, PORT_Y, HORIZON] = [-12, -12, -2]
+/** After so many seconds of being done, land is near. */
+const NEARS = 1.5
+/** When the kraken looks in: before it comes for him, and while it has him. */
+const looksIn = (t: number): boolean => (t > 0.3 && t < 2.4) || (t > 5.4 && t < 6.7)
+const view = (c: Canvas, { act, age, s, storm, surprise }: Moment): void => {
+  const isGlass = (x: number, y: number): boolean => PORT[y - PORT_Y]?.[x - PORT_X] === 'o'
+  const inside = (x: number, y: number, color: string | undefined): void => { if (color !== undefined && isGlass(x, y)) c.dot(x, y, color) }
+  const fill = (x: number, y: number, wide: number, high: number, color: string): void => { for (let i = 0; i < wide * high; i++) inside(x + (i % wide), y + Math.floor(i / wide), color) }
+  c.sprite(PORT_X, PORT_Y, PORT, { r: RIM, w: WOOD })
+  if (surprise !== undefined && looksIn(surprise)) {
+    fill(PORT_X, PORT_Y, 16, 16, PURPLE)
+    if (surprise % 1.7 < 0.15) return
+    fill(-8, -8, 8, 8, PAPER)
+    fill(surprise > 1.2 ? -4 : -8, -6, 4, 4, INK)
+    return
+  }
+  if (act === 'stuck') {
+    for (let y = 0; y < 16; y += 2) fill(PORT_X, PORT_Y + y, 16, 2, Math.floor(y / 2 + s * 0.7) % 2 === 0 ? FOG : DULL)
+    return
+  }
+  // The sea leans as the ship rolls, and more so in a storm
+  const tilt = roll(s) * (0.18 + storm * 0.08)
+  for (let x = PORT_X; x < PORT_X + 16; x++) for (let y = PORT_Y; y < PORT_Y + 16; y++) {
+    const level = HORIZON + (x + 4.5) * tilt + Math.sin(x * 0.9 + s * 2) * (0.4 + storm * 0.4)
+    inside(x, y, y < level ? (storm > 0 ? DULL : SKY) : y < level + 1 ? FOAM : SEA)
+  }
+  if (act === 'web') {
+    const at = 2 - 2 * Math.round(((age % PASSES) / PASSES) * 11)
+    OUTSIDE[Math.floor(age / PASSES) % OUTSIDE.length]?.forEach((row, j) => [...row].forEach((one, i) => inside(at + i, j - 8, one === 's' ? SLATE : INKS[one])))
+  } else if (act === 'done' && age < NEARS) {
+    fill(-6, -4, 4, 2, GREEN)
+    fill(-8, -2, 8, 2, SAND)
+  } else if (act === 'done' || act === 'idle') {
+    // Land: a small island with one palm
+    fill(-8, -8, 8, 2, GREEN)
+    for (const x of [-10, -2]) fill(x, -6, 4, 2, GREEN)
+    fill(-6, -6, 2, 4, WOOD)
+    fill(-10, -2, 10, 2, SAND)
+  }
+  // Rain when commands keep failing
+  for (let i = 0; i < storm * 3; i++) inside(-10 + ((i * 5) % 12), -10 + Math.floor(((s * 1.6 + i * 0.37) % 1) * 12), BLUE)
 }
-const PALM = ['..GGG..GGG..', '.GGGGGGGGGG.', 'GGG..ww..GGG', 'GG...ww...GG', '.....ww.....', '.....ww.....', '....ww......', '....ww......', '....ww......', '....ww......']
 
 export const ship: World = {
   plays: { think, read: readAct, edit, command, web, reply, compact, done: cheers(0.4), idle, stuck },
@@ -218,26 +248,22 @@ export const ship: World = {
   from: LEFT_SIDE,
   arrives,
   broods,
-  bored: [visit(PAPER), mop, boot],
-  // A line in the water
+  bored: [visit(PAPER), mop, rat],
+  // An hourglass, which turns over when it has run out
   leftOn: (c, s) => {
-    c.line(23, DECK - 1, 30, 2, RIM)
-    c.rect(30, 3, 1, DECK - 7, LINE)
-    c.rect(30, DECK - 4 + (Math.floor(s * 1.5) % 2), 2, 2, RED)
+    const [high, low] = [3 - Math.floor((s % 8) / 2), Math.floor((s % 8) / 2)]
+    for (const y of [0, 10]) c.rect(24, y, 10, 2, WOOD)
+    c.rect(26, 2, 6, 3, PALE)
+    c.rect(28, 5, 2, 2, PALE)
+    c.rect(26, 7, 6, 3, PALE)
+    c.rect(26, 5 - high, 6, high, GOLD)
+    c.rect(26, 10 - low, 6, low, GOLD)
+    if (s % 8 < 7.5) c.rect(28, 5, 1, 5, GOLD)
   },
   // A message in a bottle, and a fish in return
   sends: { rows: ['GGGGGG..', 'GppppGww', 'GGGGGG..'], inks: { G: GREEN, p: PAPER, w: WOOD }, isLow: true },
   prize: { rows: ['.bbb.b', 'bkbbbb', '.bbb.b'], inks: { b: BLUE, k: INK } },
-  behind: (c, { act, s, storm }) => {
-    // Rain when commands keep failing
-    for (let i = 0; i < storm * 3; i++) c.rect([22, 2, 32, 12, 26, 8, 30, 18, -4][i] ?? 0, -12 + ((s * 30 + i * 7) % 24), 1, 2, BLUE)
-    mast(c, s, act !== 'done' && act !== 'idle')
-  },
-  helper: swimmer,
-  // Land: a small island with one palm
-  goal: c => {
-    c.sprite(34, DECK - 12, PALM, INKS)
-    c.rect(36, DECK - 2, 10, 1, SAND)
-    c.rect(34, DECK - 1, 14, 1, SAND)
-  },
+  wide: 6,
+  behind: view,
+  helper: stowaway,
 }

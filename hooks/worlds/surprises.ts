@@ -1,5 +1,5 @@
 import type { World as Name } from '../../types'
-import { BLUE, CLAY, GOLD, GRAY, INK, PALE, PAPER, PURPLE, RED, RIM, SOOT } from '../draw'
+import { BLUE, CLAY, GOLD, GRAY, INK, PALE, PAPER, PURPLE, RED, RIM, SOOT, WOOD } from '../draw'
 import { BURNT, FEDORA, POINTED, putHat, TOP_HAT } from '../clawd'
 import type { Eyes, Hat, Pose, Skin, Spot } from '../clawd'
 import type { Canvas } from '../draw'
@@ -53,6 +53,17 @@ const head = (): Spot => [HIM, -10]
 const COMES = 2.6, HOLDS = 3.5, PULLS = 4.6, SPITS = 6.8, LANDS = 7.6, DRY = 9
 /** How far down he is by then. Higher than he is tall, with a hat. */
 const pulled = (t: number): number => Math.round(track(t, [HOLDS, 0], [PULLS, 2], [PULLS + 0.7, 22], [SPITS, 22], [SPITS + 0.4, -12], [LANDS, 0]))
+/** The left side of the hole in the floor, while there is one: only around the arm at first, and under him as well once he is pulled down. */
+const HOLE_ENDS = 30
+const holeAt = (t: number): number | undefined => (t < COMES || t > LANDS ? undefined : t < PULLS ? 24 : HIM - 2)
+const SPLINTERS = ['w...', 'w...', 'ww..', 'ww.w', 'wwww', 'wwww']
+/** So many pieces of wood that fly up from `x` and turn over as they do, `t` seconds after it broke. */
+const planks = (c: Canvas, t: number, x: number, many: number): void => {
+  if (t > 0 && t < 1.1) for (let i = 0; i < many; i++) {
+    const [aside, isFlat] = [(i - (many - 1) / 2) * 7 * t, Math.floor(t * 7 + i) % 2 === 0]
+    c.rect(2 * Math.round((x + aside) / 2), 2 * Math.round((-4 - (64 + (i % 3) * 22) * t * (1.1 - t)) / 2), isFlat ? 4 : 2, isFlat ? 2 : 4, i % 2 === 0 ? WOOD : RIM)
+  }
+}
 /** He is pulled this way and that. */
 const struggles = (t: number): number => (t > HOLDS && t < PULLS + 0.7 ? 2 * (Math.floor(t * 7) % 2) : 0)
 
@@ -69,25 +80,16 @@ const steers = (t: number): number => (Math.floor(t * 1.8) % 2 === 0 ? -1 : 1)
 const POPS = 6
 
 export const SURPRISES: Readonly<Record<Name, Surprise>> = {
-  // Something large lives down there
+  // Something large lives down there. First it looks in through the porthole, which the ship draws itself.
   ship: {
     lasts: DRY,
     draw: (c, t) => {
-      for (const [i, x] of [-40, -14].entries()) {
-        const high = Math.round(track(t, [0.3 + i * 0.4, 0], [1.6 + i * 0.4, 20 - i * 6], [5.4, 20 - i * 6], [6.6, 0]))
-        for (let j = 0; j < high; j++) {
-          const at = x + 2 * Math.round(1.6 * Math.sin(t * 2.4 + Math.floor(j / 4) * 0.7 + i * 2))
-          c.rect(at, -j - 1, high - j < 4 ? 2 : 4, 1, PURPLE)
-          if (j % 4 === 1 && high - j > 4) c.rect(at + (i === 0 ? 2 : 0), -j - 1, 2, 1, PALE)
-        }
-      }
-      const up = Math.round(track(t, [1.4, 0], [2.4, 8], [5.6, 8], [6.4, 0]))
-      c.rect(-32, -up, 12, up, PURPLE)
-      c.rect(-30, -up - 2, 8, up > 2 ? 2 : 0, PURPLE)
-      if (up > 5 && t % 1.7 > 0.15) for (const x of [-30, -24]) {
-        c.rect(x, -up + 1, 2, 3, PAPER)
-        c.rect(x + 1, -up + 2, 1, 2, INK)
-      }
+      // The floor breaks where its arm comes up, and again when it takes him down with it. The pieces are back before he is.
+      planks(c, t - COMES, 25, 6)
+      planks(c, t - PULLS, 17, 8)
+      const left = holeAt(t)
+      if (left !== undefined) for (let x = left; x < HOLE_ENDS; x += 2) c.rect(x, -2, 2, 2, Math.floor(x / 2 + t * 4) % 3 === 0 ? PALE : BLUE)
+      if (t > SPITS + 0.3 && t < LANDS) for (let i = 0; i < 5; i++) c.rect(6 + i * 5 - (i % 2), 2 * Math.round(track(t, [SPITS + 0.3, -36 - (i % 3) * 6], [LANDS, 0]) / 2) - 2, 4, 2, i % 2 === 0 ? WOOD : RIM)
     },
     over: (c, t) => {
       const [aside, down] = [struggles(t), pulled(t)]
@@ -102,6 +104,12 @@ export const SURPRISES: Readonly<Record<Name, Surprise>> = {
         const long = Math.round(track(t, [HOLDS - 0.2, 0], [HOLDS + 0.2, 20]))
         if (long > 0) c.rect(26 - long + aside, down - 4, long, 3, PURPLE)
         if (long > 19) c.rect(HIM - 2 + aside, down - 7, 2, 3, PURPLE)
+      }
+      // The broken ends of the floor, which he goes down behind
+      const edge = holeAt(t)
+      if (edge !== undefined) {
+        c.sprite(edge - 4, -6, SPLINTERS, INKS)
+        c.sprite(HOLE_ENDS, -6, mirrored(SPLINTERS), INKS)
       }
       // All that is left of him for a while
       if (t > PULLS + 0.6 && t < SPITS) for (let i = 0; i < 3; i++) {
